@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel de Estudo</title>
+<meta name="description" content="O que estudar hoje: uma revisão com repetição espaçada e os exercícios novos da cadeira do dia.">
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f161d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estudo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="date-row">
+      <div class="title-block">
+        <div class="label" id="weekday">Hoje</div>
+        <h1 id="headline">Painel de Estudo</h1>
+      </div>
+      <a href="#definicoes" id="sync" class="sync off"><i></i>Só neste aparelho</a>
+    </div>
+    <div class="week" id="week" aria-label="Plano da semana"></div>
+  </header>
+
+  <nav class="tabs" aria-label="Vistas">
+    <a href="#hoje" data-view="hoje">Hoje</a>
+    <a href="#fila" data-view="fila">Fila</a>
+    <a href="#revisoes" data-view="revisoes">Revisões</a>
+    <a href="#plano" data-view="plano">Plano</a>
+    <a href="#definicoes" data-view="definicoes">Definições</a>
+  </nav>
+
+  <!-- HOJE: preenchido pelo app.js -->
+  <main id="v-hoje" class="view"></main>
+
+  <!-- FILA -->
+  <main id="v-fila" class="view" hidden>
+    <form class="add" id="f-tarefa">
+      <h2>Adicionar à fila</h2>
+      <div class="fields">
+        <div class="field narrow-2"><label class="label" for="ft-cad">Cadeira</label><select id="ft-cad"></select></div>
+        <div class="field grow"><label class="label" for="ft-onde">Onde está</label><input type="text" id="ft-onde" placeholder="Sebenta 2, p. 14 · ou link do OneDrive" autocomplete="off"></div>
+      </div>
+      <div class="field"><label class="label" for="ft-txt">Exercícios, um por linha</label>
+        <textarea id="ft-txt" rows="3" placeholder="Incertezas de medição: ex. 3&#10;Incertezas de medição: ex. 4&#10;Incertezas de medição: ex. 5"></textarea></div>
+      <div class="row"><button class="primary" type="submit">Adicionar à fila</button><span class="hint" id="ft-msg" role="status"></span></div>
+    </form>
+    <div id="fila-list" class="stack"></div>
+  </main>
+
+  <!-- REVISÕES -->
+  <main id="v-revisoes" class="view" hidden>
+    <p class="hint lead">Cada revisão é um exercício que resolves do zero, com o formulário ao lado. Se conseguires, volta mais tarde: 7 dias, depois 21, 45, 90. Se não sair, volta daqui a 2 dias.</p>
+    <form class="add" id="f-rev">
+      <h2>Adicionar um tema antigo</h2>
+      <div class="fields">
+        <div class="field narrow-2"><label class="label" for="fr-cad">Cadeira</label><select id="fr-cad"></select></div>
+        <div class="field grow"><label class="label" for="fr-txt">Exercício</label><input type="text" id="fr-txt" placeholder="Método das correntes nos ramos: ex. 5" autocomplete="off"></div>
+      </div>
+      <div class="field"><label class="label" for="fr-onde">Onde estão o enunciado e a resolução</label><input type="text" id="fr-onde" placeholder="Caderno 3, p. 22 · resolução na p. 40" autocomplete="off"></div>
+      <div class="row"><button class="primary" type="submit">Adicionar</button><span class="hint" id="fr-msg" role="status"></span></div>
+    </form>
+    <section>
+      <div class="sec-head"><h2>Na rotação</h2><span class="hint mono" id="rev-total"></span></div>
+      <div id="rev-list" class="list"></div>
+    </section>
+  </main>
+
+  <!-- PLANO -->
+  <main id="v-plano" class="view" hidden>
+    <section>
+      <h2>Semana</h2>
+      <p class="hint">Escolhe a cadeira de cada dia. Um dia sem cadeira é dia livre: mostra as revisões em atraso e o próximo exercício de cada cadeira.</p>
+      <div id="plan-grid" class="plan-grid"></div>
+    </section>
+    <section>
+      <h2>Sessão</h2>
+      <div class="fields">
+        <div class="field narrow-2"><label class="label" for="p-novos">Exercícios novos por dia</label><input type="number" id="p-novos" min="1" max="10" inputmode="numeric"></div>
+        <div class="field narrow-2"><label class="label" for="p-rev">Revisões por dia</label><input type="number" id="p-rev" min="0" max="5" inputmode="numeric"></div>
+        <div class="field narrow-2"><label class="label" for="p-vira">O dia muda às</label>
+          <select id="p-vira"><option value="0">00:00</option><option value="1">01:00</option><option value="2">02:00</option><option value="3">03:00</option><option value="4">04:00</option><option value="5">05:00</option><option value="6">06:00</option></select></div>
+      </div>
+      <p class="hint">Se estudares depois da meia-noite, a sessão continua a contar no dia anterior até esta hora.</p>
+    </section>
+    <section>
+      <h2>Cadeiras</h2>
+      <div id="cad-list" class="list"></div>
+      <form class="add" id="f-cad">
+        <div class="fields">
+          <div class="field narrow-2"><label class="label" for="fc-sigla">Sigla</label><input type="text" id="fc-sigla" placeholder="TCIRC" maxlength="12" autocomplete="off"></div>
+          <div class="field grow"><label class="label" for="fc-nome">Nome</label><input type="text" id="fc-nome" placeholder="Teoria dos Circuitos" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="primary" type="submit">Adicionar cadeira</button><span class="hint" id="fc-msg" role="status"></span></div>
+      </form>
+      <p class="hint">Novo semestre: arquiva as cadeiras que acabaram e adiciona as novas. Os exercícios de revisão das arquivadas continuam na rotação.</p>
+    </section>
+  </main>
+
+  <!-- DEFINIÇÕES -->
+  <main id="v-definicoes" class="view" hidden>
+    <section class="card">
+      <h2>Sincronizar entre aparelhos</h2>
+      <div id="sync-off">
+        <p>Os dados ficam guardados num gist secreto da tua conta GitHub. Assim o iPad e o Mac veem o mesmo progresso, mesmo sem internet (sincroniza quando a ligação volta).</p>
+        <ol class="steps">
+          <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li>Nome: <span class="mono">painel-estudo</span>. Validade: o máximo que deixar.</li>
+          <li>Em <b>Account permissions</b>, põe <b>Gists</b> em <b>Read and write</b>. Não é preciso mais nada.</li>
+          <li>Carrega em <b>Generate token</b>, copia-o e cola-o aqui.</li>
+          <li>No outro aparelho, cola o mesmo token: a app encontra os dados sozinha.</li>
+        </ol>
+        <form id="f-sync" class="row">
+          <label class="label sr" for="sync-token">Token do GitHub</label>
+          <input type="password" id="sync-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false" class="grow">
+          <button class="primary" type="submit">Ligar</button>
+        </form>
+        <p class="hint" id="sync-msg" role="status"></p>
+      </div>
+      <div id="sync-on" hidden>
+        <p id="sync-conta"></p>
+        <p class="hint" id="sync-ultima" role="status"></p>
+        <div class="row"><button type="button" id="sync-agora">Sincronizar agora</button><button type="button" class="ghost danger" id="sync-desligar">Desligar</button></div>
+        <p class="hint">Desligar não apaga nada: os dados ficam neste aparelho e no gist.</p>
+      </div>
+    </section>
+
+    <section class="card" id="instalar-ios" hidden>
+      <h2>Instalar no iPad</h2>
+      <p>No Safari, carrega em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>. Assim abre como uma app, funciona sem internet e o Safari não apaga os dados ao fim de 7 dias sem uso.</p>
+    </section>
+
+    <section class="card">
+      <h2>Cópia de segurança</h2>
+      <p class="hint">Um ficheiro com tudo: cadeiras, fila, revisões e plano. Importar junta a cópia aos dados atuais, sem apagar nada.</p>
+      <div class="row">
+        <button type="button" id="exportar">Descarregar cópia</button>
+        <label class="button-like" for="importar">Importar cópia</label>
+        <input type="file" id="importar" accept="application/json,.json" class="sr">
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Como funciona</h2>
+      <ol class="steps">
+        <li><b>Abres a app e fazes o que está em Hoje</b>, por esta ordem: primeiro a revisão de um tema antigo, depois os exercícios novos da cadeira do dia.</li>
+        <li><b>Fila:</b> quando o professor dá matéria, escreves os exercícios, um por linha, e onde estão. Não precisas de mais nada.</li>
+        <li><b>Feito + revisão:</b> usa-o nos exercícios típicos de cada tema. Esse exercício volta mais tarde como revisão, cada vez mais espaçado se o conseguires fazer.</li>
+        <li><b>Adiar:</b> se não tiveres o material contigo, o exercício vai para o fim da fila e aparece o seguinte.</li>
+        <li><b>Regra:</b> organizar nunca deve levar mais de 5 minutos por semana.</li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/store.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

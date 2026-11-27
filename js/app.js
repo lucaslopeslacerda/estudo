@@ -1,0 +1,673 @@
+/* Painel de Estudo: interface. */
+(function () {
+  "use strict";
+
+  var DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  var DIAS_C = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  var SEMANA = [1, 2, 3, 4, 5, 6, 0];
+  var ESCADA = [2, 7, 21, 45, 90, 180]; // dias até à próxima revisão, por nível
+  var FALHOU_DIAS = 2;
+  var CORES = ["c1", "c2", "c3", "c4", "c5", "c6"];
+  var VISTAS = ["hoje", "fila", "revisoes", "plano", "definicoes"];
+
+  /* ---------- dados iniciais (o plano combinado) ---------- */
+  function semente() {
+    var u = 1; // instante mínimo: qualquer alteração feita depois ganha na junção
+    return {
+      v: 1,
+      cadeiras: {
+        feele: { sigla: "FEELE", nome: "Fundamentos da Engenharia Eletrotécnica", cor: "c1", ativa: true, ordem: 1, u: u },
+        mate1: { sigla: "MATE1", nome: "Matemática 1", cor: "c2", ativa: true, ordem: 2, u: u }
+      },
+      tarefas: {
+        "seed-feele-1": { cadeira: "feele", texto: "Correção do amperímetro e voltímetro e incertezas de medição: escolher os exercícios e pô-los na fila", onde: "", feita: false, ordem: 1, u: u },
+        "seed-mate1-1": { cadeira: "mate1", texto: "Séries: escolher os exercícios e pô-los na fila", onde: "", feita: false, ordem: 2, u: u }
+      },
+      revisoes: {
+        "seed-rev-1": { cadeira: "feele", texto: "Método das correntes nos ramos: resolver um circuito", onde: "", nivel: 0, proxima: "2000-01-01", hist: [], u: u },
+        "seed-rev-2": { cadeira: "mate1", texto: "Equação da reta: resolver um exercício", onde: "", nivel: 0, proxima: "2000-01-01", hist: [], u: u }
+      },
+      plano: {
+        dias: { "0": [], "1": ["feele"], "2": ["mate1"], "3": ["mate1"], "4": ["feele"], "5": [], "6": [] },
+        fixas: { "6": "Preparar o guião de FEELE" },
+        novosDia: {},
+        novos: 3, revisoes: 1, viraAs: 4,
+        fixasFeitas: {}, u: u
+      }
+    };
+  }
+
+  /* ---------- utilitários ---------- */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === "on") Object.keys(v).forEach(function (ev) { el.addEventListener(ev, v[ev]); });
+      else if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    for (var i = 2; i < arguments.length; i++) anexar(el, arguments[i]);
+    return el;
+  }
+  function anexar(el, k) {
+    if (k == null || k === false) return;
+    if (Array.isArray(k)) { k.forEach(function (x) { anexar(el, x); }); return; }
+    el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  }
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function plano() { return Store.plano(); }
+
+  /* O "dia de estudo" só muda às `viraAs` horas (por defeito 4h), para uma sessão depois da meia-noite contar no dia anterior. */
+  function refDia() { var d = new Date(); d.setHours(d.getHours() - (plano().viraAs || 0)); return d; }
+  function hoje() { return iso(refDia()); }
+  function diaSemana() { return refDia().getDay(); }
+  function somarDias(n) { var d = refDia(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return iso(d); }
+  function diff(a, b) { return Math.round((new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5); }
+  function curta(s) { var p = s.split("-"); return p[2] + "/" + p[1]; }
+  function quando(data) {
+    var d = diff(data, hoje());
+    if (d <= 0) return "hoje";
+    if (d === 1) return "amanhã";
+    if (d < 7) return "daqui a " + d + " dias";
+    return "a " + curta(data);
+  }
+  function plural(n, s, p) { return n + " " + (n === 1 ? s : p); }
+
+  function cad(id) { return Store.item("cadeiras", id); }
+  function ativas() { return Store.lista("cadeiras").filter(function (c) { return c.ativa !== false; }).sort(porOrdem); }
+  function porOrdem(a, b) { return (a.ordem || 0) - (b.ordem || 0); }
+  function corDe(c) { return "var(--" + ((c && c.cor) || "c1") + ")"; }
+  function cadeirasDoDia(d) {
+    return (plano().dias[String(d)] || []).filter(function (id) { var c = cad(id); return c && c.ativa !== false; });
+  }
+  function novosDoDia(d) {
+    var o = (plano().novosDia || {})[String(d)];
+    return typeof o === "number" && o > 0 ? o : plano().novos;
+  }
+  function pendentes(cid) {
+    return Store.lista("tarefas").filter(function (t) { return t.cadeira === cid && !t.feita; }).sort(porOrdem);
+  }
+  function maxOrdem() { return Store.lista("tarefas").reduce(function (m, t) { return Math.max(m, t.ordem || 0); }, 0); }
+  function devidas() {
+    var d = hoje();
+    return Store.lista("revisoes").filter(function (r) { return r.proxima <= d && r.ultima !== d; })
+      .sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
+  }
+
+  /* ---------- estado da interface ---------- */
+  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false };
+
+  /* ---------- desfazer ---------- */
+  var toastTimer = null;
+  function acao(texto, fn) {
+    var foto = Store.foto();
+    fn();
+    mostrarToast(texto, function () { Store.repor(foto); });
+  }
+  function mostrarToast(texto, desfazer) {
+    var t = $("#toast");
+    t.replaceChildren(h("span", null, texto));
+    if (desfazer) t.append(h("button", { type: "button", class: "ghost", on: { click: function () { desfazer(); esconderToast(); } } }, "Desfazer"));
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(esconderToast, 7000);
+  }
+  function esconderToast() { $("#toast").hidden = true; }
+
+  /* ---------- ações ---------- */
+  function concluir(t, guardar) {
+    acao(guardar ? "Feito e guardado para revisão." : "Feito.", function () {
+      Store.lote(function () {
+        Store.alterar("tarefas", t.id, { feita: true, feitaEm: hoje() });
+        if (guardar) {
+          Store.por("revisoes", { id: uid(), cadeira: t.cadeira, texto: t.texto, onde: t.onde || "", nivel: 0, proxima: somarDias(ESCADA[0]), hist: [], criada: hoje() });
+        }
+      });
+    });
+  }
+  function desfazerFeito(t) { Store.alterar("tarefas", t.id, { feita: false, feitaEm: null }); }
+  function adiar(t) {
+    acao("Passou para o fim da fila.", function () { Store.alterar("tarefas", t.id, { ordem: maxOrdem() + 1 }); });
+  }
+  function responder(r, ok) {
+    var nivel = ok ? Math.min((r.nivel || 0) + 1, ESCADA.length - 1) : 0;
+    var dias = ok ? ESCADA[nivel] : FALHOU_DIAS;
+    var hist = (r.hist || []).concat([{ d: hoje(), ok: ok }]).slice(-20);
+    acao(ok ? "Boa! Volta " + quando(somarDias(dias)) + "." : "Volta daqui a " + FALHOU_DIAS + " dias.", function () {
+      Store.alterar("revisoes", r.id, { nivel: nivel, proxima: somarDias(dias), ultima: hoje(), hist: hist });
+    });
+  }
+  function adiarRevisao(r) {
+    acao("Revisão passada para amanhã.", function () { Store.alterar("revisoes", r.id, { proxima: somarDias(1) }); });
+  }
+
+  /* ---------- peças ---------- */
+  function chip(cid) {
+    var c = cad(cid) || Store.get().cadeiras[cid];
+    return h("span", { class: "chip", style: "--cc:" + corDe(c) }, h("i"), c && c.sigla ? c.sigla : "?");
+  }
+  function onde(txt) {
+    var t = String(txt || "").trim();
+    if (!t) return h("div", { class: "where vazio" }, "Sem local indicado. Carrega em Editar para dizer onde está.");
+    if (/^https:\/\//i.test(t)) return h("div", { class: "where" }, h("a", { href: t, target: "_blank", rel: "noopener" }, "Abrir o material ↗"));
+    return h("div", { class: "where" }, h("span", { class: "pin", "aria-hidden": "true" }), t);
+  }
+  function botao(texto, cls, fn, extra) {
+    var a = { type: "button", class: cls || "", on: { click: fn } };
+    if (extra) Object.keys(extra).forEach(function (k) { a[k] = extra[k]; });
+    return h("button", a, texto);
+  }
+  function botaoApagar(chave, fn) {
+    var armado = !!UI.confirmar[chave];
+    return botao(armado ? "Apagar?" : "Apagar", "ghost danger", function () {
+      if (armado) { delete UI.confirmar[chave]; fn(); return; }
+      UI.confirmar[chave] = true; render();
+      setTimeout(function () { if (UI.confirmar[chave]) { delete UI.confirmar[chave]; render(); } }, 3500);
+    });
+  }
+
+  /* Formulário de edição, no sítio do item. */
+  function formEditar(coll, it, campos) {
+    var f = h("form", { class: "edit" });
+    campos.forEach(function (c) {
+      var id = "ed-" + c.k;
+      var input = c.k === "cadeira"
+        ? h("select", { id: id }, Store.lista("cadeiras").sort(porOrdem).map(function (x) { return h("option", { value: x.id, selected: x.id === it.cadeira }, x.sigla); }))
+        : h("input", { type: "text", id: id, value: it[c.k] || "", placeholder: c.ph || "" });
+      f.append(h("div", { class: "field" }, h("label", { class: "label", for: id }, c.l), input));
+    });
+    f.append(h("div", { class: "row" },
+      h("button", { type: "submit", class: "primary" }, "Guardar"),
+      botao("Cancelar", "ghost", function () { UI.editar = null; render(); })));
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var patch = {};
+      campos.forEach(function (c) { patch[c.k] = $("#ed-" + c.k, f).value.trim(); });
+      if (campos.some(function (c) { return c.k === "texto"; }) && !patch.texto) return;
+      if (document.activeElement) document.activeElement.blur();
+      UI.editar = null;
+      acao("Alterado.", function () { Store.alterar(coll, it.id, patch); });
+    });
+    setTimeout(function () { var i = f.querySelector("input"); if (i) i.focus(); }, 0);
+    return f;
+  }
+  function aEditar(coll, id) { return UI.editar && UI.editar.coll === coll && UI.editar.id === id; }
+  function editarBtn(coll, id) { return botao("Editar", "ghost", function () { UI.editar = { coll: coll, id: id }; render(); }); }
+  var CAMPOS_T = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde está", ph: "Sebenta 2, p. 14 · ou link do OneDrive" }, { k: "cadeira", l: "Cadeira" }];
+  var CAMPOS_R = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde estão o enunciado e a resolução", ph: "Caderno 3, p. 22 · resolução p. 40" }, { k: "cadeira", l: "Cadeira" }];
+
+  /* ---------- render ---------- */
+  function aEscrever() {
+    var a = document.activeElement;
+    return a && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && a.type !== "checkbox" && a.type !== "file"));
+  }
+  function render() {
+    // enquanto se escreve num campo, não se redesenha (perdia-se o texto); fica para quando o campo perder o foco
+    if (aEscrever()) { UI.renderPendente = true; renderSync(); return; }
+    UI.renderPendente = false;
+    renderCabecalho();
+    var v = vistaAtual();
+    if (v === "hoje") renderHoje();
+    if (v === "fila") renderFila();
+    if (v === "revisoes") renderRevisoes();
+    if (v === "plano") renderPlano();
+    if (v === "definicoes") renderDefinicoes();
+    renderSelects();
+  }
+  document.addEventListener("focusout", function () { setTimeout(function () { if (UI.renderPendente && !aEscrever()) render(); }, 0); });
+
+  function diasAtivos() {
+    var s = {};
+    Store.lista("tarefas").forEach(function (t) { if (t.feita && t.feitaEm) s[t.feitaEm] = 1; });
+    Store.lista("revisoes").forEach(function (r) { (r.hist || []).forEach(function (x) { s[x.d] = 1; }); });
+    Object.keys(plano().fixasFeitas || {}).forEach(function (d) { s[d] = 1; });
+    return s;
+  }
+
+  function renderCabecalho() {
+    var d = diaSemana(), ref = refDia();
+    var cads = cadeirasDoDia(d);
+    $("#weekday").textContent = DIAS[d] + ", " + pad(ref.getDate()) + "/" + pad(ref.getMonth() + 1);
+    $("#headline").textContent = cads.length ? cads.map(function (id) { return cad(id).sigla; }).join(" + ")
+      : plano().fixas[String(d)] ? "Tarefa fixa" : "Dia livre";
+
+    var ativos = diasAtivos();
+    var seg = refDia(); seg.setHours(12, 0, 0, 0); seg.setDate(seg.getDate() - ((d + 6) % 7));
+    var wk = $("#week"); wk.replaceChildren();
+    SEMANA.forEach(function (i, n) {
+      var dia = new Date(seg); dia.setDate(seg.getDate() + n);
+      var data = iso(dia);
+      var ids = cadeirasDoDia(i), fx = plano().fixas[String(i)];
+      var txt = ids.length ? ids.map(function (x) { return cad(x).sigla; }).join("+") : fx ? "Fixa" : "Livre";
+      wk.append(h("div", { class: "wd" + (i === d ? " today" : ""), title: DIAS[i] + (ativos[data] ? ": estudaste" : "") },
+        h("div", { class: "d" }, DIAS_C[i]),
+        h("div", { class: "s", style: ids.length ? "color:" + corDe(cad(ids[0])) : "color:var(--muted)" }, txt),
+        h("div", { class: "dot" + (ativos[data] ? " on" : "") })));
+    });
+    renderSync();
+  }
+
+  function renderSync() {
+    var e = Sync.estado(), el = $("#sync");
+    var txt = "", cls = "";
+    if (!Sync.ligado()) { txt = "Só neste aparelho"; cls = "off"; }
+    else if (e.tipo === "a-sincronizar") { txt = "A sincronizar…"; cls = "busy"; }
+    else if (e.tipo === "ok") { var t = new Date(e.quando); txt = "Sincronizado " + pad(t.getHours()) + ":" + pad(t.getMinutes()); cls = "ok"; }
+    else if (e.tipo === "offline") { txt = "Sem internet"; cls = "warn"; }
+    else if (e.tipo === "erro") { txt = "Erro na sincronização"; cls = "err"; }
+    else { txt = "Sincronização ligada"; cls = "ok"; }
+    el.className = "sync " + cls;
+    el.replaceChildren(h("i"), txt);
+    el.title = e.msg || txt;
+  }
+
+  /* HOJE */
+  function renderHoje() {
+    var d = diaSemana(), data = hoje(), cads = cadeirasDoDia(d), livre = cads.length === 0;
+    var box = $("#v-hoje"); box.replaceChildren();
+
+    if (Store.erroAoGravar()) box.append(h("div", { class: "notice" }, "Este browser não deixou guardar os dados. Se estás numa janela privada, abre a app numa janela normal."));
+    if (Sync.estado().tipo === "erro") box.append(h("div", { class: "notice" }, Sync.estado().msg, " ", h("a", { href: "#definicoes" }, "Abrir Definições")));
+
+    // tarefa fixa
+    var fx = plano().fixas[String(d)];
+    if (fx) {
+      var feita = !!(plano().fixasFeitas || {})[data];
+      box.append(h("div", { class: "card fixed" + (feita ? " done" : "") },
+        h("div", { class: "label" }, "Tarefa fixa de " + DIAS[d].toLowerCase()),
+        h("div", { class: "t" }, fx),
+        h("div", { class: "row" }, botao(feita ? "Desfazer" : "Feito", feita ? "ghost" : "primary", function () {
+          var ff = Object.assign({}, plano().fixasFeitas || {});
+          if (feita) delete ff[data]; else ff[data] = true;
+          // guardar só os últimos 120 dias
+          var lim = somarDias(-120); Object.keys(ff).forEach(function (k) { if (k < lim) delete ff[k]; });
+          Store.alterarPlano({ fixasFeitas: ff });
+        }))));
+    }
+
+    // 1. revisão
+    var due = devidas();
+    var feitasHoje = Store.lista("revisoes").filter(function (r) { return r.ultima === data; });
+    var quota = livre ? Math.max(plano().revisoes, Math.min(due.length + feitasHoje.length, 5)) : plano().revisoes;
+    var ordenadas = due.slice().sort(function (a, b) {
+      return (cads.indexOf(b.cadeira) >= 0 ? 1 : 0) - (cads.indexOf(a.cadeira) >= 0 ? 1 : 0);
+    });
+    var mostrar = ordenadas.slice(0, Math.max(0, quota - feitasHoje.length));
+    var sec1 = h("section", null, h("div", { class: "sec-head" },
+      h("h2", null, livre ? "Revisões em atraso" : "1. Revisão"),
+      due.length ? h("span", { class: "hint" }, plural(due.length, "em atraso", "em atraso")) : null));
+    if (quota > 0) {
+      feitasHoje.forEach(function (r) { sec1.append(cartaoRevisao(r, true)); });
+      mostrar.forEach(function (r) { sec1.append(cartaoRevisao(r, false)); });
+      if (!mostrar.length && !feitasHoje.length) {
+        var todas = Store.lista("revisoes").sort(function (a, b) { return a.proxima < b.proxima ? -1 : 1; });
+        var prox = todas[0];
+        sec1.append(h("div", { class: "empty" },
+          todas.length ? "Sem revisões para hoje. A próxima é " + quando(prox.proxima) + "." :
+            "Ainda não há exercícios de revisão. Quando acabares um exercício, carrega em \"Feito + revisão\". Também podes juntar temas antigos no separador Revisões.",
+          prox ? h("div", { class: "row", style: "margin-top:8px" }, botao("Fazer já a próxima", "", function () {
+            Store.alterar("revisoes", prox.id, { proxima: data });
+          })) : null));
+      } else if (!mostrar.length && due.length) {
+        sec1.append(h("p", { class: "hint" }, "Revisão do dia feita. " + plural(due.length, "fica", "ficam") + " para o dia livre."));
+      }
+      box.append(sec1);
+    }
+
+    // 2. exercícios novos
+    var sec2 = h("section");
+    box.append(sec2);
+    if (livre) {
+      sec2.append(h("div", { class: "sec-head" }, h("h2", null, "Se sobrar tempo")));
+      var algum = false;
+      ativas().forEach(function (c) { var p = pendentes(c.id)[0]; if (p) { algum = true; sec2.append(cartaoTarefa(p)); } });
+      if (!algum) sec2.append(h("div", { class: "empty" }, "A fila está vazia. ", h("a", { href: "#fila" }, "Adicionar exercícios")));
+      return;
+    }
+    var N = novosDoDia(d);
+    var feitos = Store.lista("tarefas").filter(function (t) { return t.feita && t.feitaEm === data && cads.indexOf(t.cadeira) >= 0; }).sort(porOrdem);
+    var filas = cads.map(pendentes), prox2 = [];
+    for (var i = 0; prox2.length < 100 && filas.some(function (f) { return f.length > i; }); i++) filas.forEach(function (f) { if (f[i]) prox2.push(f[i]); });
+    var falta = Math.max(0, N - feitos.length) + UI.maisUm;
+    sec2.append(h("div", { class: "sec-head" }, h("h2", null, "2. Exercícios novos"), h("span", { class: "hint mono" }, Math.min(feitos.length, N) + " de " + N)));
+    sec2.append(h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(N), "aria-valuenow": String(Math.min(feitos.length, N)) },
+      h("div", { style: "width:" + Math.min(100, feitos.length / N * 100) + "%" })));
+    feitos.forEach(function (t) { sec2.append(cartaoTarefa(t)); });
+    prox2.slice(0, falta).forEach(function (t) { sec2.append(cartaoTarefa(t)); });
+    if (feitos.length >= N && falta === 0) {
+      sec2.append(h("div", { class: "card complete" }, h("div", { class: "t" }, "Sessão completa."),
+        prox2.length ? h("div", { class: "row" }, botao("Fazer mais um", "", function () { UI.maisUm++; render(); })) : null));
+    }
+    if (!prox2.length && feitos.length < N) {
+      sec2.append(h("div", { class: "empty" }, "Não há exercícios na fila de " + cads.map(function (x) { return cad(x).sigla; }).join(" e ") + ". ",
+        h("a", { href: "#fila" }, "Adicionar à fila")));
+    }
+  }
+
+  function cartaoRevisao(r, feita) {
+    if (aEditar("revisoes", r.id)) return h("div", { class: "card review" }, formEditar("revisoes", r, CAMPOS_R));
+    var c = Store.get().cadeiras[r.cadeira];
+    var atraso = diff(hoje(), r.proxima);
+    var n = (r.hist || []).length;
+    var ultimo = n ? r.hist[n - 1] : null;
+    return h("div", { class: "card review" + (feita ? " done" : "") },
+      h("div", { class: "row" }, chip(r.cadeira),
+        h("span", { class: "chip pill-warn mono" }, (n + (feita ? 0 : 1)) + ".ª revisão"),
+        !feita && atraso > 0 && r.proxima > "2000-01-01" ? h("span", { class: "hint small" }, plural(atraso, "dia de atraso", "dias de atraso")) : null,
+        c && c.ativa === false ? h("span", { class: "hint small" }, "cadeira arquivada") : null),
+      h("div", { class: "t" }, r.texto),
+      onde(r.onde),
+      feita
+        ? h("div", { class: "row" }, h("span", { class: "hint" }, (ultimo && ultimo.ok ? "Conseguiste. " : "Não saiu. ") + "Volta " + quando(r.proxima) + "."))
+        : [h("p", { class: "hint" }, "Resolve do zero, com o formulário ao lado, como no teste. Só no fim vês a resolução."),
+           h("div", { class: "row" },
+             botao("Consegui", "ok", function () { responder(r, true); }),
+             botao("Não consegui", "warn", function () { responder(r, false); }),
+             h("span", { class: "spacer" }),
+             editarBtn("revisoes", r.id),
+             botao("Amanhã", "ghost", function () { adiarRevisao(r); }, { title: "Passa esta revisão para amanhã" }))]);
+  }
+
+  function cartaoTarefa(t) {
+    if (aEditar("tarefas", t.id)) return h("div", { class: "card" }, formEditar("tarefas", t, CAMPOS_T));
+    return h("div", { class: "card" + (t.feita ? " done" : "") },
+      h("div", { class: "row" }, chip(t.cadeira)),
+      h("div", { class: "t" }, t.texto),
+      t.feita ? null : onde(t.onde),
+      t.feita
+        ? h("div", { class: "row" }, botao("Desfazer", "ghost", function () { desfazerFeito(t); }))
+        : h("div", { class: "row" },
+            botao("Feito", "primary", function () { concluir(t, false); }),
+            botao("Feito + revisão", "", function () { concluir(t, true); }, { title: "Marca como feito e guarda o exercício para o rever mais tarde" }),
+            h("span", { class: "spacer" }),
+            editarBtn("tarefas", t.id),
+            botao("Adiar", "ghost", function () { adiar(t); }, { title: "Manda para o fim da fila" })));
+  }
+
+  /* FILA */
+  function renderFila() {
+    var box = $("#fila-list"); box.replaceChildren();
+    var ac = ativas();
+    if (!ac.length) { box.append(h("div", { class: "empty" }, "Ainda não há cadeiras. ", h("a", { href: "#plano" }, "Adicionar cadeiras"))); return; }
+    ac.forEach(function (c) {
+      var p = pendentes(c.id);
+      var sec = h("section", null, h("div", { class: "sec-head" },
+        h("h2", { style: "color:" + corDe(c) }, c.sigla, h("span", { class: "muted sub" }, " · " + c.nome)),
+        h("span", { class: "hint mono" }, plural(p.length, "na fila", "na fila"))));
+      var lista = h("div", { class: "list" });
+      if (!p.length) lista.append(h("div", { class: "empty" }, "Fila vazia."));
+      p.forEach(function (t, idx) {
+        if (aEditar("tarefas", t.id)) { lista.append(h("div", { class: "item editing" }, formEditar("tarefas", t, CAMPOS_T))); return; }
+        lista.append(h("div", { class: "item" },
+          h("span", { class: "pos mono" }, String(idx + 1)),
+          h("div", { class: "body" }, h("div", { class: "t" }, t.texto),
+            t.onde ? h("div", { class: "where small" }, /^https:\/\//i.test(t.onde) ? h("a", { href: t.onde, target: "_blank", rel: "noopener" }, "Link do material ↗") : t.onde) : null),
+          h("div", { class: "acts" },
+            botao("↑", "ghost", function () { trocar(p[idx - 1], t); }, { "aria-label": "Subir", disabled: idx === 0 }),
+            botao("↓", "ghost", function () { trocar(t, p[idx + 1]); }, { "aria-label": "Descer", disabled: idx === p.length - 1 }),
+            editarBtn("tarefas", t.id),
+            botaoApagar("t" + t.id, function () { acao("Apagado.", function () { Store.apagar("tarefas", t.id); }); }))));
+      });
+      sec.append(lista);
+      var feitos = Store.lista("tarefas").filter(function (t) { return t.cadeira === c.id && t.feita; })
+        .sort(function (a, b) { return (b.feitaEm || "") < (a.feitaEm || "") ? -1 : (b.feitaEm || "") > (a.feitaEm || "") ? 1 : b.u - a.u; });
+      if (feitos.length) {
+        var det = h("details", { class: "feitos" }, h("summary", null, plural(feitos.length, "feito", "feitos")));
+        var l2 = h("div", { class: "list" });
+        feitos.slice(0, 30).forEach(function (t) {
+          l2.append(h("div", { class: "item done" },
+            h("span", { class: "pos mono" }, t.feitaEm ? curta(t.feitaEm) : ""),
+            h("div", { class: "body" }, h("div", { class: "t" }, t.texto)),
+            h("div", { class: "acts" },
+              botao("Voltar à fila", "ghost", function () { Store.alterar("tarefas", t.id, { feita: false, feitaEm: null, ordem: maxOrdem() + 1 }); }),
+              botaoApagar("f" + t.id, function () { Store.apagar("tarefas", t.id); }))));
+        });
+        if (feitos.length > 30) l2.append(h("p", { class: "hint small" }, "Mostram-se os 30 mais recentes."));
+        det.append(l2);
+        sec.append(det);
+      }
+      box.append(sec);
+    });
+  }
+  function trocar(a, b) {
+    if (!a || !b) return;
+    var oa = a.ordem || 0, ob = b.ordem || 0;
+    if (oa === ob) ob = oa + 1;
+    Store.lote(function () {
+      Store.alterar("tarefas", a.id, { ordem: ob });
+      Store.alterar("tarefas", b.id, { ordem: oa });
+    });
+  }
+
+  /* REVISÕES */
+  function renderRevisoes() {
+    var box = $("#rev-list"); box.replaceChildren();
+    var todas = Store.lista("revisoes").sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
+    $("#rev-total").textContent = plural(todas.length, "exercício", "exercícios");
+    if (!todas.length) { box.append(h("div", { class: "empty" }, "Sem exercícios de revisão.")); return; }
+    todas.forEach(function (r) {
+      if (aEditar("revisoes", r.id)) { box.append(h("div", { class: "item editing" }, formEditar("revisoes", r, CAMPOS_R))); return; }
+      var q = quando(r.proxima);
+      box.append(h("div", { class: "item" },
+        h("div", { class: "body" },
+          h("div", { class: "row" }, chip(r.cadeira), h("span", { class: "chip mono" + (q === "hoje" ? " pill-warn" : "") }, q),
+            h("span", { class: "hist", "aria-label": "Histórico" }, (r.hist || []).slice(-8).map(function (x) {
+              return h("i", { class: x.ok ? "ok" : "no", title: curta(x.d) + (x.ok ? ": conseguiste" : ": não saiu") });
+            }))),
+          h("div", { class: "t" }, r.texto),
+          r.onde ? h("div", { class: "where small" }, r.onde) : null),
+        h("div", { class: "acts" }, editarBtn("revisoes", r.id),
+          botaoApagar("r" + r.id, function () { acao("Revisão apagada.", function () { Store.apagar("revisoes", r.id); }); }))));
+    });
+  }
+
+  /* PLANO */
+  function renderPlano() {
+    var grid = $("#plan-grid"); grid.replaceChildren();
+    var ac = ativas();
+    SEMANA.forEach(function (i) {
+      var sel = plano().dias[String(i)] || [];
+      var nd = (plano().novosDia || {})[String(i)];
+      grid.append(h("div", { class: "plan-row" },
+        h("div", { class: "dn" }, DIAS_C[i]),
+        h("div", { class: "opts" },
+          h("div", { class: "row" }, ac.length ? ac.map(function (c) {
+            return botao(c.sigla, "toggle", function () {
+              var dias = JSON.parse(JSON.stringify(plano().dias)), cur = dias[String(i)] || [];
+              dias[String(i)] = cur.indexOf(c.id) >= 0 ? cur.filter(function (x) { return x !== c.id; }) : cur.concat(c.id);
+              Store.alterarPlano({ dias: dias });
+            }, { "aria-pressed": sel.indexOf(c.id) >= 0 ? "true" : "false" });
+          }) : h("span", { class: "hint" }, "Sem cadeiras")),
+          h("div", { class: "fields" },
+            h("div", { class: "field grow" },
+              h("label", { class: "label", for: "fx-" + i }, "Tarefa fixa"),
+              h("input", { type: "text", id: "fx-" + i, placeholder: "Opcional", value: plano().fixas[String(i)] || "", on: { change: function (e) {
+                var fixas = Object.assign({}, plano().fixas), v = e.target.value.trim();
+                if (v) fixas[String(i)] = v; else delete fixas[String(i)];
+                Store.alterarPlano({ fixas: fixas });
+              } } })),
+            sel.length ? h("div", { class: "field narrow" },
+              h("label", { class: "label", for: "nd-" + i }, "Exercícios"),
+              h("input", { type: "number", id: "nd-" + i, min: "1", max: "10", inputmode: "numeric", placeholder: String(plano().novos), value: typeof nd === "number" ? String(nd) : "", on: { change: function (e) {
+                var m = Object.assign({}, plano().novosDia || {}), v = parseInt(e.target.value, 10);
+                if (v > 0) m[String(i)] = Math.min(10, v); else delete m[String(i)];
+                Store.alterarPlano({ novosDia: m });
+              } } })) : null))));
+    });
+    $("#p-novos").value = plano().novos;
+    $("#p-rev").value = plano().revisoes;
+    $("#p-vira").value = String(plano().viraAs || 0);
+
+    var cl = $("#cad-list"); cl.replaceChildren();
+    var todas = Store.lista("cadeiras").sort(function (a, b) { return ((a.ativa === false) - (b.ativa === false)) || porOrdem(a, b); });
+    if (!todas.length) cl.append(h("div", { class: "empty" }, "Ainda não há cadeiras."));
+    todas.forEach(function (c) {
+      if (aEditar("cadeiras", c.id)) {
+        cl.append(h("div", { class: "item editing" }, formEditar("cadeiras", c, [{ k: "sigla", l: "Sigla" }, { k: "nome", l: "Nome" }])));
+        return;
+      }
+      var usada = Store.lista("tarefas").some(function (t) { return t.cadeira === c.id; }) || Store.lista("revisoes").some(function (r) { return r.cadeira === c.id; });
+      cl.append(h("div", { class: "item" + (c.ativa === false ? " arquivada" : "") },
+        h("div", { class: "body" },
+          h("div", { class: "t" }, c.sigla, h("span", { class: "muted" }, " · " + c.nome), c.ativa === false ? h("span", { class: "chip", style: "margin-left:6px" }, "arquivada") : null),
+          h("div", { class: "swatches" }, CORES.map(function (k) {
+            return botao("", "sw", function () { Store.alterar("cadeiras", c.id, { cor: k }); },
+              { "aria-label": "Cor " + (CORES.indexOf(k) + 1), "aria-pressed": c.cor === k ? "true" : "false", style: "background:var(--" + k + ")" });
+          }))),
+        h("div", { class: "acts" },
+          editarBtn("cadeiras", c.id),
+          botao(c.ativa === false ? "Reativar" : "Arquivar", "ghost", function () {
+            acao(c.ativa === false ? "Cadeira reativada." : "Cadeira arquivada.", function () { Store.alterar("cadeiras", c.id, { ativa: c.ativa === false }); });
+          }),
+          usada ? null : botaoApagar("c" + c.id, function () { acao("Cadeira apagada.", function () { Store.apagar("cadeiras", c.id); }); }))));
+    });
+  }
+
+  /* DEFINIÇÕES */
+  function renderDefinicoes() {
+    var ligado = Sync.ligado();
+    $("#sync-off").hidden = ligado;
+    $("#sync-on").hidden = !ligado;
+    var e = Sync.estado();
+    $("#sync-conta").textContent = Sync.conta() ? "Ligado à conta GitHub " + Sync.conta() + "." : "";
+    var t = e.quando ? new Date(e.quando) : null;
+    $("#sync-ultima").textContent = e.tipo === "a-sincronizar" ? "A sincronizar…" :
+      e.tipo === "ok" && t ? "Última sincronização: " + pad(t.getDate()) + "/" + pad(t.getMonth() + 1) + " às " + pad(t.getHours()) + ":" + pad(t.getMinutes()) + "." :
+      e.msg || "";
+    $("#sync-msg").textContent = !ligado && e.msg ? e.msg : "";
+    $("#instalar-ios").hidden = !(/iPad|iPhone|Macintosh/.test(navigator.userAgent) && "ontouchend" in document) || window.matchMedia("(display-mode: standalone)").matches;
+  }
+
+  function renderSelects() {
+    ["#ft-cad", "#fr-cad"].forEach(function (sid) {
+      var s = $(sid); if (!s || document.activeElement === s) return;
+      var cur = s.value;
+      var opts = sid === "#fr-cad" ? Store.lista("cadeiras").sort(porOrdem) : ativas();
+      s.replaceChildren.apply(s, opts.map(function (c) { return h("option", { value: c.id }, c.sigla + (c.ativa === false ? " (arquivada)" : "")); }));
+      if (opts.some(function (c) { return c.id === cur; })) s.value = cur;
+      else { var dc = cadeirasDoDia(diaSemana())[0]; if (dc) s.value = dc; }
+    });
+  }
+
+  /* ---------- formulários fixos ---------- */
+  function ligarFormularios() {
+    $("#f-tarefa").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var c = $("#ft-cad").value, ondeV = $("#ft-onde").value.trim();
+      var linhas = $("#ft-txt").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+      var msg = $("#ft-msg");
+      if (!c) { msg.textContent = "Cria primeiro uma cadeira no separador Plano."; return; }
+      if (!linhas.length) { msg.textContent = "Escreve pelo menos um exercício."; $("#ft-txt").focus(); return; }
+      var base = maxOrdem() + 1;
+      document.activeElement.blur();
+      Store.lote(function () {
+        linhas.forEach(function (l, i) { Store.por("tarefas", { id: uid() + i, cadeira: c, texto: l, onde: ondeV, feita: false, ordem: base + i, criada: hoje() }); });
+      });
+      $("#ft-txt").value = "";
+      msg.textContent = plural(linhas.length, "exercício adicionado", "exercícios adicionados") + " à fila de " + cad(c).sigla + ".";
+    });
+    $("#f-rev").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var c = $("#fr-cad").value, txt = $("#fr-txt").value.trim(), msg = $("#fr-msg");
+      if (!c || !txt) { msg.textContent = "Escolhe a cadeira e escreve o exercício."; return; }
+      document.activeElement.blur();
+      Store.por("revisoes", { id: uid(), cadeira: c, texto: txt, onde: $("#fr-onde").value.trim(), nivel: 0, proxima: hoje(), hist: [], criada: hoje() });
+      $("#fr-txt").value = ""; $("#fr-onde").value = "";
+      msg.textContent = "Adicionado. Aparece já na próxima sessão.";
+    });
+    $("#f-cad").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var sigla = $("#fc-sigla").value.trim(), nome = $("#fc-nome").value.trim(), msg = $("#fc-msg");
+      if (!sigla) { msg.textContent = "Escreve a sigla."; return; }
+      var base = sigla.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cadeira";
+      var id = base; while (Store.get().cadeiras[id]) id = base + "-" + Math.random().toString(36).slice(2, 5);
+      var usadas = Store.lista("cadeiras").map(function (x) { return x.cor; });
+      document.activeElement.blur();
+      Store.por("cadeiras", { id: id, sigla: sigla, nome: nome || sigla, cor: CORES.filter(function (k) { return usadas.indexOf(k) < 0; })[0] || "c1", ativa: true, ordem: Store.lista("cadeiras").length + 1 });
+      $("#fc-sigla").value = ""; $("#fc-nome").value = "";
+      msg.textContent = sigla + " adicionada. Escolhe acima em que dias a estudas.";
+    });
+    $("#p-novos").addEventListener("change", function (e) { Store.alterarPlano({ novos: Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 3)) }); });
+    $("#p-rev").addEventListener("change", function (e) { Store.alterarPlano({ revisoes: Math.max(0, Math.min(5, parseInt(e.target.value, 10) || 0)) }); });
+    $("#p-vira").addEventListener("change", function (e) { Store.alterarPlano({ viraAs: parseInt(e.target.value, 10) || 0 }); });
+
+    $("#f-sync").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var btn = $("#f-sync button[type=submit]"), msg = $("#sync-msg");
+      btn.disabled = true; msg.textContent = "A ligar…";
+      Sync.ligar($("#sync-token").value).then(function () {
+        $("#sync-token").value = ""; msg.textContent = "";
+        mostrarToast("Sincronização ligada.");
+      }).catch(function (err) { msg.textContent = err.message; })
+        .then(function () { btn.disabled = false; render(); });
+    });
+    $("#sync-agora").addEventListener("click", function () { Sync.agora(); });
+    $("#sync-desligar").addEventListener("click", function () {
+      var b = $("#sync-desligar");
+      if (b.dataset.armado) { Sync.desligar(); delete b.dataset.armado; b.textContent = "Desligar"; render(); return; }
+      b.dataset.armado = "1"; b.textContent = "Confirmar: desligar";
+      setTimeout(function () { delete b.dataset.armado; b.textContent = "Desligar"; }, 4000);
+    });
+    $("#exportar").addEventListener("click", function () {
+      var blob = new Blob([JSON.stringify(Store.exportar(), null, 1)], { type: "application/json" });
+      var a = h("a", { href: URL.createObjectURL(blob), download: "painel-estudo-" + hoje() + ".json" });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+    $("#importar").addEventListener("change", function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try {
+          var dados = JSON.parse(r.result);
+          if (!dados || typeof dados !== "object" || !("tarefas" in dados || "revisoes" in dados)) throw new Error();
+          acao("Cópia importada e junta aos dados atuais.", function () { Store.juntar(dados); });
+        } catch (err) { mostrarToast("Esse ficheiro não é uma cópia do Painel de Estudo."); }
+        e.target.value = "";
+      };
+      r.readAsText(f);
+    });
+  }
+
+  /* ---------- vistas ---------- */
+  function vistaAtual() { var v = location.hash.slice(1); return VISTAS.indexOf(v) >= 0 ? v : "hoje"; }
+  function mostrarVista() {
+    var v = vistaAtual();
+    VISTAS.forEach(function (n) { $("#v-" + n).hidden = n !== v; });
+    document.querySelectorAll("nav.tabs a").forEach(function (a) {
+      if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    UI.editar = null; UI.maisUm = v === "hoje" ? UI.maisUm : 0; esconderToast();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- arranque ---------- */
+  Store.init(semente);
+  Store.aoMudar(function (origem) { if (origem === "local") Sync.agendar(); render(); });
+  Sync.aoMudar(function () { renderSync(); if (vistaAtual() === "definicoes") renderDefinicoes(); });
+  ligarFormularios();
+  window.addEventListener("hashchange", mostrarVista);
+  mostrarVista();
+
+  // sincroniza ao abrir, ao voltar à app e de 2 em 2 minutos enquanto está aberta
+  if (Sync.ligado()) Sync.agora();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (Sync.ligado()) Sync.agora(); render(); } });
+  window.addEventListener("online", function () { if (Sync.ligado()) Sync.agora(); });
+  setInterval(function () { if (!document.hidden && Sync.ligado()) Sync.agora(); }, 120000);
+
+  // muda de dia sozinho se a app ficar aberta
+  var ultimoDia = hoje();
+  setInterval(function () { if (hoje() !== ultimoDia) { ultimoDia = hoje(); UI.maisUm = 0; render(); } }, 60000);
+
+  // pede ao browser para não apagar os dados
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+
+  window.__painel = { Store: Store, hoje: hoje, render: render }; // para testes
+})();
