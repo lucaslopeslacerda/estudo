@@ -94,6 +94,12 @@
       <p class="hint">Se estudares depois da meia-noite, a sessão continua a contar no dia anterior até esta hora.</p>
     </section>
     <section>
+      <h2>Guião do Gemini</h2>
+      <p class="hint">O texto que a app copia quando pedes exercícios ao Gemini. <span class="mono">{tema}</span> e <span class="mono">{n}</span> são trocados pelo tema e pelo número de exercícios. Mantém a última linha: é ela que deixa a app ler a resposta.</p>
+      <div class="field"><label class="label sr" for="p-guiao">Guião</label><textarea id="p-guiao" rows="6" class="small"></textarea></div>
+      <div class="row"><button type="button" class="ghost" id="p-guiao-repor">Repor o original</button></div>
+    </section>
+    <section>
       <h2>Cadeiras</h2>
       <div id="cad-list" class="list"></div>
       <form class="add" id="f-cad">
@@ -156,6 +162,7 @@
         <li><b>Abres a app e fazes o que está em Hoje</b>, por esta ordem: primeiro a revisão de um tema antigo, depois os exercícios novos da cadeira do dia.</li>
         <li><b>Fila:</b> quando o professor dá matéria, escreves os exercícios, um por linha, e onde estão. Não precisas de mais nada.</li>
         <li><b>Feito + revisão:</b> usa-o nos exercícios típicos de cada tema. Esse exercício volta mais tarde como revisão, cada vez mais espaçado se o conseguires fazer.</li>
+        <li><b>Pedir exercícios ao Gemini:</b> na Fila, escreves o tema, a app copia o guião e abre o notebook da cadeira. Colas o guião no Gemini, copias a resposta e colas de volta: cada linha vira um exercício com a página já preenchida.</li>
         <li><b>Adiar:</b> se não tiveres o material contigo, o exercício vai para o fim da fila e aparece o seguinte.</li>
         <li><b>Regra:</b> organizar nunca deve levar mais de 5 minutos por semana.</li>
       </ol>

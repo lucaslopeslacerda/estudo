@@ -37,3 +37,7 @@ Settings → Pages → Source: *Deploy from a branch* → Branch: `main` / `(roo
 Fica em `https://lucaslopeslacerda.github.io/estudo/`.
 
 Depois de alterar ficheiros, sobe o número em `CACHE` no `sw.js` para os aparelhos instalados receberem a versão nova.
+
+## Pedir exercícios ao Gemini Notebook
+
+Cada cadeira pode ter o link do seu notebook (Plano → Cadeiras → Editar). Na Fila, "Pedir exercícios ao Gemini" copia o guião com o tema e o número de exercícios e abre o notebook. A resposta, uma linha por exercício no formato `tema: ex. N | caderno, p. X`, cola-se de volta e entra na fila. O guião edita-se em Plano. Não há ligação automática porque o Gemini Notebook não tem API para contas pessoais.

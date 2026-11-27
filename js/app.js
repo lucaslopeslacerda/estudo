@@ -100,7 +100,7 @@
   }
 
   /* ---------- estado da interface ---------- */
-  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false };
+  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null };
 
   /* ---------- desfazer ---------- */
   var toastTimer = null;
@@ -208,6 +208,80 @@
   function editarBtn(coll, id) { return botao("Editar", "ghost", function () { UI.editar = { coll: coll, id: id }; render(); }); }
   var CAMPOS_T = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde está (página e, se quiseres, o link do OneDrive)", ph: "Sebenta 2, p. 14 https://…" }, { k: "cadeira", l: "Cadeira" }];
   var CAMPOS_R = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde estão o enunciado e a resolução (página e link)", ph: "Caderno 3, p. 22, resolução p. 40 https://…" }, { k: "cadeira", l: "Cadeira" }];
+
+  /* ---------- Gemini Notebook ---------- */
+  var GUIAO_ORIGINAL =
+    "Dos cadernos de exercícios deste notebook, escolhe {n} exercícios sobre «{tema}», do mais simples para o mais difícil.\n" +
+    "Usa só exercícios que existem nas fontes: nunca inventes exercícios nem números de exercícios. Se não houver {n}, dá os que houver.\n" +
+    "Responde só com uma linha por exercício, sem mais texto, exatamente neste formato:\n" +
+    "{tema}: ex. NÚMERO | NOME DO CADERNO, p. PÁGINA";
+  function guiao(tema, n, c) {
+    return (plano().guiao || GUIAO_ORIGINAL).split("{tema}").join(tema).split("{n}").join(String(n)).split("{cadeira}").join(c ? c.nome : "");
+  }
+  /* Converte a resposta do Gemini em exercícios: uma linha por exercício, "texto | onde". */
+  function lerResposta(txt) {
+    return String(txt || "").split(/\r?\n/).map(function (l) {
+      l = l.replace(/\s*\[\d+(?:\s*[-,–]\s*\d+)*\]/g, "")           // citações [1], [2, 3]
+        .replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, "")                 // marcadores de lista
+        .replace(/\*\*|__|`/g, "").trim();
+      if (!l || /^(aqui|segue|claro|com base)/i.test(l)) return null;
+      var partes = l.split(/\s+\|\s+/);
+      return { texto: partes[0].trim(), onde: partes.slice(1).join(" | ").trim() };
+    }).filter(function (x) { return x && x.texto; });
+  }
+  function copiar(texto) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(texto);
+    return Promise.reject(new Error("sem área de transferência"));
+  }
+  function painelGemini(c) {
+    var g = UI.gemini;
+    var nPadrao = novosDoDia(diaSemana());
+    var box = h("div", { class: "gemini card" });
+    box.append(h("div", { class: "row" }, h("h3", null, "Pedir exercícios ao Gemini"), h("span", { class: "spacer" }),
+      botao("Fechar", "ghost", function () { UI.gemini = null; render(); })));
+    if (!c.notebook) {
+      box.append(h("p", { class: "hint" }, "Primeiro guarda o link do notebook de " + c.sigla + ": abre-o no Gemini Notebook, copia o endereço e cola-o em ",
+        h("a", { href: "#plano" }, "Plano → Cadeiras → Editar"), ". Sem link, o guião é copiado na mesma e abres o notebook à mão."));
+    }
+    var fTema = h("input", { type: "text", id: "gm-tema", value: g.tema || "", placeholder: "Incertezas de medição", autocomplete: "off",
+      on: { input: function (e) { g.tema = e.target.value; } } });
+    var fN = h("input", { type: "number", id: "gm-n", min: "1", max: "15", inputmode: "numeric", value: String(g.n || nPadrao),
+      on: { input: function (e) { g.n = parseInt(e.target.value, 10) || nPadrao; } } });
+    box.append(h("div", { class: "fields" },
+      h("div", { class: "field grow" }, h("label", { class: "label", for: "gm-tema" }, "1. Tema"), fTema),
+      h("div", { class: "field narrow" }, h("label", { class: "label", for: "gm-n" }, "Quantos"), fN)));
+    var msg = h("span", { class: "hint", role: "status" }, g.msg || "");
+    var abrirAttrs = { class: "button-like primary", target: "_blank", rel: "noopener", href: c.notebook || "https://notebooklm.google.com/",
+      on: { click: function (e) {
+        var tema = fTema.value.trim();
+        if (!tema) { e.preventDefault(); g.msg = "Escreve o tema primeiro."; msg.textContent = g.msg; fTema.focus(); return; }
+        g.tema = tema; g.n = parseInt(fN.value, 10) || nPadrao;
+        var texto = guiao(tema, g.n, c);
+        copiar(texto).then(function () { g.msg = "Guião copiado. Cola-o no chat do notebook (toque longo → Colar)."; msg.textContent = g.msg; },
+          function () { g.copiaManual = texto; g.msg = "Não deu para copiar sozinho: copia o guião abaixo."; render(); });
+      } } };
+    box.append(h("div", { class: "row" }, h("a", abrirAttrs, c.notebook ? "2. Copiar guião e abrir o notebook ↗" : "2. Copiar guião e abrir o Gemini Notebook ↗"), msg));
+    if (g.copiaManual) box.append(h("textarea", { readonly: true, rows: "5", class: "mono small", "aria-label": "Guião para copiar" }, g.copiaManual));
+    var fResp = h("textarea", { id: "gm-resp", rows: "5", placeholder: "Incertezas de medição: ex. 3 | Caderno de Exercícios 2, p. 14\nIncertezas de medição: ex. 5 | Caderno de Exercícios 2, p. 15",
+      on: { input: function (e) { g.resp = e.target.value; } } });
+    fResp.value = g.resp || "";
+    box.append(h("div", { class: "field" }, h("label", { class: "label", for: "gm-resp" }, "3. Cola aqui a resposta do Gemini"), fResp));
+    box.append(h("div", { class: "row" }, botao("4. Pôr estes exercícios na fila", "primary", function () {
+      var itens = lerResposta(fResp.value);
+      if (!itens.length) { g.msg = "Não encontrei exercícios na resposta. Cola as linhas que o Gemini devolveu."; msg.textContent = g.msg; fResp.focus(); return; }
+      if (document.activeElement) document.activeElement.blur();
+      var base = maxOrdem() + 1;
+      UI.gemini = null;
+      acao(plural(itens.length, "exercício adicionado", "exercícios adicionados") + " à fila de " + c.sigla + ".", function () {
+        Store.lote(function () {
+          itens.forEach(function (it, i) {
+            Store.por("tarefas", { id: uid() + i, cadeira: c.id, texto: it.texto, onde: it.onde, feita: false, ordem: base + i, criada: hoje(), origem: "gemini" });
+          });
+        });
+      });
+    }), h("span", { class: "hint" }, "Confirma no Gemini as citações de cada exercício antes de colar.")));
+    return box;
+  }
 
   /* ---------- render ---------- */
   function aEscrever() {
@@ -353,7 +427,7 @@
     }
     if (!prox2.length && feitos.length < N) {
       sec2.append(h("div", { class: "empty" }, "Não há exercícios na fila de " + cads.map(function (x) { return cad(x).sigla; }).join(" e ") + ". ",
-        h("a", { href: "#fila" }, "Adicionar à fila")));
+        h("a", { href: "#fila", on: { click: function () { UI.gemini = { cid: cads[0] }; } } }, "Pedir exercícios ao Gemini")));
     }
   }
 
@@ -407,6 +481,8 @@
       var sec = h("section", null, h("div", { class: "sec-head" },
         h("h2", { style: "color:" + corDe(c) }, c.sigla, h("span", { class: "muted sub" }, " · " + c.nome)),
         h("span", { class: "hint mono" }, plural(p.length, "na fila", "na fila"))));
+      if (UI.gemini && UI.gemini.cid === c.id) sec.append(painelGemini(c));
+      else sec.append(h("div", { class: "row" }, botao("Pedir exercícios ao Gemini", "", function () { UI.gemini = { cid: c.id }; render(); })));
       var lista = h("div", { class: "list" });
       if (!p.length) lista.append(h("div", { class: "empty" }, "Fila vazia."));
       p.forEach(function (t, idx) {
@@ -510,19 +586,21 @@
     $("#p-novos").value = plano().novos;
     $("#p-rev").value = plano().revisoes;
     $("#p-vira").value = String(plano().viraAs || 0);
+    $("#p-guiao").value = plano().guiao || GUIAO_ORIGINAL;
 
     var cl = $("#cad-list"); cl.replaceChildren();
     var todas = Store.lista("cadeiras").sort(function (a, b) { return ((a.ativa === false) - (b.ativa === false)) || porOrdem(a, b); });
     if (!todas.length) cl.append(h("div", { class: "empty" }, "Ainda não há cadeiras."));
     todas.forEach(function (c) {
       if (aEditar("cadeiras", c.id)) {
-        cl.append(h("div", { class: "item editing" }, formEditar("cadeiras", c, [{ k: "sigla", l: "Sigla" }, { k: "nome", l: "Nome" }])));
+        cl.append(h("div", { class: "item editing" }, formEditar("cadeiras", c, [{ k: "sigla", l: "Sigla" }, { k: "nome", l: "Nome" }, { k: "notebook", l: "Link do notebook no Gemini Notebook", ph: "https://notebooklm.google.com/notebook/…" }])));
         return;
       }
       var usada = Store.lista("tarefas").some(function (t) { return t.cadeira === c.id; }) || Store.lista("revisoes").some(function (r) { return r.cadeira === c.id; });
       cl.append(h("div", { class: "item" + (c.ativa === false ? " arquivada" : "") },
         h("div", { class: "body" },
           h("div", { class: "t" }, c.sigla, h("span", { class: "muted" }, " · " + c.nome), c.ativa === false ? h("span", { class: "chip", style: "margin-left:6px" }, "arquivada") : null),
+          /^https:\/\//i.test(c.notebook || "") ? h("a", { class: "small", href: c.notebook, target: "_blank", rel: "noopener" }, "Notebook ligado ↗") : h("span", { class: "hint small" }, "Sem notebook ligado"),
           h("div", { class: "swatches" }, CORES.map(function (k) {
             return botao("", "sw", function () { Store.alterar("cadeiras", c.id, { cor: k }); },
               { "aria-label": "Cor " + (CORES.indexOf(k) + 1), "aria-pressed": c.cor === k ? "true" : "false", style: "background:var(--" + k + ")" });
@@ -603,6 +681,11 @@
     $("#p-novos").addEventListener("change", function (e) { Store.alterarPlano({ novos: Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 3)) }); });
     $("#p-rev").addEventListener("change", function (e) { Store.alterarPlano({ revisoes: Math.max(0, Math.min(5, parseInt(e.target.value, 10) || 0)) }); });
     $("#p-vira").addEventListener("change", function (e) { Store.alterarPlano({ viraAs: parseInt(e.target.value, 10) || 0 }); });
+    $("#p-guiao").addEventListener("change", function (e) {
+      var v = e.target.value.trim();
+      Store.alterarPlano({ guiao: !v || v === GUIAO_ORIGINAL ? "" : v });
+    });
+    $("#p-guiao-repor").addEventListener("click", function () { $("#p-guiao").value = GUIAO_ORIGINAL; Store.alterarPlano({ guiao: "" }); mostrarToast("Guião original reposto."); });
 
     $("#f-sync").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -650,7 +733,7 @@
     document.querySelectorAll("nav.tabs a").forEach(function (a) {
       if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    UI.editar = null; UI.maisUm = v === "hoje" ? UI.maisUm : 0; esconderToast();
+    UI.editar = null; UI.maisUm = v === "hoje" ? UI.maisUm : 0; if (v !== "fila") UI.gemini = null; esconderToast();
     render();
     window.scrollTo(0, 0);
   }
@@ -677,5 +760,5 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 
-  window.__painel = { Store: Store, hoje: hoje, render: render }; // para testes
+  window.__painel = { Store: Store, hoje: hoje, render: render, lerResposta: lerResposta, guiao: guiao }; // para testes
 })();

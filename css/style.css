@@ -132,6 +132,13 @@ input[type=text], input[type=password], input[type=number], textarea, select {
 }
 textarea { resize: vertical; min-height: 84px; }
 
+/* pedido ao Gemini */
+.gemini { border-color: var(--accent); background: var(--paper); }
+.gemini h3 { font-family: var(--f-display); font-size: 1rem; margin: 0; }
+a.button-like { text-decoration: none; }
+a.button-like.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+textarea.mono { font-family: var(--f-mono); font-size: 13px; }
+
 /* listas */
 .list { display: flex; flex-direction: column; gap: 6px; }
 .item { display: flex; gap: 10px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
