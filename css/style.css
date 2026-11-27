@@ -87,6 +87,8 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .card .t, .item .t { font-weight: 600; overflow-wrap: anywhere; }
 .where { font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; display: flex; gap: 6px; align-items: baseline; }
 .where.vazio { font-style: italic; }
+.where { flex-wrap: wrap; }
+.where a.abrir { font-weight: 600; white-space: nowrap; }
 .pin { width: 7px; height: 7px; border: 2px solid var(--muted); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); flex: none; position: relative; top: -1px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .spacer { flex: 1; }

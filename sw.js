@@ -1,6 +1,6 @@
 /* Funciona sem internet: tenta sempre a rede primeiro (para teres a versão mais recente)
  * e, se não houver ligação, usa a cópia guardada. Os pedidos ao GitHub nunca são guardados. */
-var CACHE = "painel-estudo-v1";
+var CACHE = "painel-estudo-v2";
 var FICHEIROS = ["./", "index.html", "css/style.css", "js/store.js", "js/sync.js", "js/app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", function (e) {

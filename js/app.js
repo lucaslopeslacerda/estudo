@@ -151,11 +151,19 @@
     var c = cad(cid) || Store.get().cadeiras[cid];
     return h("span", { class: "chip", style: "--cc:" + corDe(c) }, h("i"), c && c.sigla ? c.sigla : "?");
   }
-  function onde(txt) {
+  /* "Onde está" aceita texto e um link juntos, ex.: "Sebenta 2, p. 14 https://…sharepoint.com/…". */
+  function separarLink(txt) {
     var t = String(txt || "").trim();
-    if (!t) return h("div", { class: "where vazio" }, "Sem local indicado. Carrega em Editar para dizer onde está.");
-    if (/^https:\/\//i.test(t)) return h("div", { class: "where" }, h("a", { href: t, target: "_blank", rel: "noopener" }, "Abrir o material ↗"));
-    return h("div", { class: "where" }, h("span", { class: "pin", "aria-hidden": "true" }), t);
+    var m = t.match(/https:\/\/\S+/i);
+    if (!m) return { texto: t, link: "" };
+    return { texto: t.replace(m[0], "").replace(/[\s·,;:–-]+$/, "").replace(/^[\s·,;:–-]+/, "").trim(), link: m[0] };
+  }
+  function onde(txt, pequeno) {
+    var o = separarLink(txt);
+    if (!o.texto && !o.link) return pequeno ? null : h("div", { class: "where vazio" }, "Sem local indicado. Carrega em Editar para dizer onde está.");
+    return h("div", { class: "where" + (pequeno ? " small" : "") },
+      o.texto ? [h("span", { class: "pin", "aria-hidden": "true" }), h("span", null, o.texto)] : null,
+      o.link ? h("a", { href: o.link, target: "_blank", rel: "noopener", class: "abrir" }, pequeno ? "Abrir ↗" : "Abrir no OneDrive ↗") : null);
   }
   function botao(texto, cls, fn, extra) {
     var a = { type: "button", class: cls || "", on: { click: fn } };
@@ -198,8 +206,8 @@
   }
   function aEditar(coll, id) { return UI.editar && UI.editar.coll === coll && UI.editar.id === id; }
   function editarBtn(coll, id) { return botao("Editar", "ghost", function () { UI.editar = { coll: coll, id: id }; render(); }); }
-  var CAMPOS_T = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde está", ph: "Sebenta 2, p. 14 · ou link do OneDrive" }, { k: "cadeira", l: "Cadeira" }];
-  var CAMPOS_R = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde estão o enunciado e a resolução", ph: "Caderno 3, p. 22 · resolução p. 40" }, { k: "cadeira", l: "Cadeira" }];
+  var CAMPOS_T = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde está (página e, se quiseres, o link do OneDrive)", ph: "Sebenta 2, p. 14 https://…" }, { k: "cadeira", l: "Cadeira" }];
+  var CAMPOS_R = [{ k: "texto", l: "Exercício" }, { k: "onde", l: "Onde estão o enunciado e a resolução (página e link)", ph: "Caderno 3, p. 22, resolução p. 40 https://…" }, { k: "cadeira", l: "Cadeira" }];
 
   /* ---------- render ---------- */
   function aEscrever() {
@@ -406,7 +414,7 @@
         lista.append(h("div", { class: "item" },
           h("span", { class: "pos mono" }, String(idx + 1)),
           h("div", { class: "body" }, h("div", { class: "t" }, t.texto),
-            t.onde ? h("div", { class: "where small" }, /^https:\/\//i.test(t.onde) ? h("a", { href: t.onde, target: "_blank", rel: "noopener" }, "Link do material ↗") : t.onde) : null),
+            onde(t.onde, true)),
           h("div", { class: "acts" },
             botao("↑", "ghost", function () { trocar(p[idx - 1], t); }, { "aria-label": "Subir", disabled: idx === 0 }),
             botao("↓", "ghost", function () { trocar(t, p[idx + 1]); }, { "aria-label": "Descer", disabled: idx === p.length - 1 }),
@@ -460,7 +468,7 @@
               return h("i", { class: x.ok ? "ok" : "no", title: curta(x.d) + (x.ok ? ": conseguiste" : ": não saiu") });
             }))),
           h("div", { class: "t" }, r.texto),
-          r.onde ? h("div", { class: "where small" }, r.onde) : null),
+          onde(r.onde, true)),
         h("div", { class: "acts" }, editarBtn("revisoes", r.id),
           botaoApagar("r" + r.id, function () { acao("Revisão apagada.", function () { Store.apagar("revisoes", r.id); }); }))));
     });
