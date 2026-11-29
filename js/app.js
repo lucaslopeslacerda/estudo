@@ -416,6 +416,24 @@
       box.append(sec1);
     }
 
+    // conceitos para explicar de memória (Aprender → FASTER)
+    if (window.FASTER) {
+      var conc = Store.lista("tutor").map(function (it) { return { it: it, d: FASTER.devidos(it, data) }; })
+        .filter(function (x) { return x.d.length && cad(x.it.cadeira) && cad(x.it.cadeira).ativa !== false; })
+        .sort(function (a, b) { return (cads.indexOf(b.it.cadeira) >= 0 ? 1 : 0) - (cads.indexOf(a.it.cadeira) >= 0 ? 1 : 0); });
+      if (conc.length) {
+        var nC = conc.reduce(function (m, x) { return m + x.d.length; }, 0);
+        var secC = h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Explicar de memória"), h("span", { class: "hint" }, plural(nC, "conceito", "conceitos"))),
+          h("p", { class: "hint" }, "Antes de abrir os apontamentos, explica cada conceito por palavras tuas (ou resolve um mini-exercício). O tutor faz isto no início da sessão do tema."));
+        conc.forEach(function (x) {
+          secC.append(h("div", { class: "card review" }, h("div", { class: "row" }, chip(x.it.cadeira), h("b", null, x.it.tema)),
+            h("div", { class: "t" }, x.d.map(function (c) { return c.nome; }).join(" · ")),
+            h("div", { class: "row" }, botao("Abrir o tema", "", function () { if (window.Assistente) window.Assistente.abrirTutor(x.it.cadeira, x.it.tema, API); }))));
+        });
+        box.append(secC);
+      }
+    }
+
     // 2. exercícios novos
     var sec2 = h("section");
     box.append(sec2);

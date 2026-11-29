@@ -2,7 +2,8 @@
  *  - Programa: temas de cada cadeira, estado e ritmo até ao teste (ideia do learn-faster-kit)
  *  - Conversa: assistente do semestre que conhece o plano, a fila e as revisões (ideia do OpenStudy)
  *  - Material: guia de estudo, cartões + quiz + metas, mini-curso (lecture-to-study-guide, study-skills, lesson-generator)
- *  - Tutor: professor em várias sessões, com resumo e cheat sheet (teach)
+ *  - Aprender: treino FASTER por tema (learn-faster-kit: plano de conceitos, diagnóstico, sessão com estrutura fixa,
+ *    revisão espaçada por conceito, mini-testes e caderno de erros) com o tutor em várias sessões (teach)
  * Usa js/ia.js (Gemini, ChatGPT, Claude, Qwen ou DeepSeek, à escolha em Definições).
  */
 (function () {
@@ -17,7 +18,8 @@
     conversa: lerConversa(), conv: { texto: "", aEsperar: false, erro: "" },
     prog: { novos: {}, colar: {}, aEsperar: {}, erro: {} },
     mat: { cad: "", tema: "", tipo: "guia", texto: "", ficheiros: [], aEsperar: false, erro: "", resultado: null, abertoId: null, virados: {}, respostas: {}, verifica: {} },
-    tut: { id: null, cad: "", tema: "", texto: "", imagem: null, aEsperar: false, erro: "", verCheat: false }
+    tut: { id: null, cad: "", tema: "", texto: "", imagem: null, aEsperar: false, erro: "", verCheat: false,
+      plano: { texto: "", ficheiros: [] }, modo: "exame", quiz: null, semPlano: {}, verPlano: {} }
   };
 
   function lerConversa() { try { return JSON.parse(localStorage.getItem(CONV_KEY) || "[]") || []; } catch (e) { return []; } }
@@ -43,6 +45,9 @@
       cads().map(function (c) { return h("option", { value: c.id, selected: c.id === valor }, c.sigla); }));
     if (!valor && cads()[0]) aoMudar(cads()[0].id);
     return s;
+  }
+  function tutorDe(cid, tema) {
+    return P.Store.lista("tutor").filter(function (t) { return t.cadeira === cid && String(t.tema).toLowerCase() === String(tema).toLowerCase(); })[0] || null;
   }
   function datalistTemas(id, cid) {
     return h("datalist", { id: id }, temasDe(cid).map(function (t) { return h("option", { value: t.nome }); }));
@@ -127,7 +132,10 @@
             btn("↑", "ghost", function () { trocar(ts[i - 1], t); }, { "aria-label": "Subir", disabled: i === 0 }),
             btn("↓", "ghost", function () { trocar(t, ts[i + 1]); }, { "aria-label": "Descer", disabled: i === ts.length - 1 }),
             btn("Exercícios", "ghost", function () { P.pedirExercicios(c.id, t.nome); }, { title: "Pedir exercícios deste tema à IA" }),
-            btn("Tutor", "ghost", function () { abrirTutor(c.id, t.nome); }),
+            (function () {
+              var tu = tutorDe(c.id, t.nome), cs = tu && tu.conceitos || [];
+              return btn(cs.length ? "Aprender " + cs.filter(function (x) { return x.feito; }).length + "/" + cs.length : "Aprender", "ghost", function () { abrirTutor(c.id, t.nome); }, { title: "Treino FASTER deste tema" });
+            })(),
             btn("Material", "ghost", function () { S.sub = "material"; S.mat.cad = c.id; S.mat.tema = t.nome; S.mat.resultado = null; redesenhar(); }),
             P.botaoApagar("tema" + t.id, function () { P.acao("Tema apagado.", function () { P.Store.apagar("temas", t.id); }); }))));
       });
@@ -496,52 +504,257 @@
   }
 
   /* =====================================================================
-   * TUTOR (várias sessões, com resumo e cheat sheet)
+   * APRENDER: treino FASTER por tema (learn-faster-kit) + tutor em várias sessões (teach)
    * ===================================================================== */
+  var F = window.FASTER;
   function abrirTutor(cid, tema) {
-    var ex = P.Store.lista("tutor").filter(function (t) { return t.cadeira === cid && t.tema.toLowerCase() === tema.toLowerCase(); })[0];
-    if (!ex) { ex = { id: P.uid(), cadeira: cid, tema: tema, mensagens: [], sessoes: [], cheatsheet: "", nivel: 0, criado: P.hoje() }; P.Store.por("tutor", ex); }
-    S.sub = "tutor"; S.tut.id = ex.id; S.tut.erro = ""; S.tut.verCheat = false;
+    var ex = tutorDe(cid, tema);
+    if (!ex) { ex = { id: P.uid(), cadeira: cid, tema: tema, mensagens: [], sessoes: [], cheatsheet: "", nivel: 0, criado: P.hoje(), modo: "exame", meta: 75, conceitos: [], erros: [], testes: [] }; P.Store.por("tutor", ex); }
+    S.sub = "tutor"; S.tut.id = ex.id; S.tut.erro = ""; S.tut.verCheat = false; S.tut.quiz = null;
+    S.tut.plano = { texto: "", ficheiros: [] }; S.tut.modo = ex.modo || "exame";
     location.hash = "#ia"; redesenhar(); window.scrollTo(0, 0);
-    if (!ex.mensagens.length) enviarTutor("Olá! Quero aprender este tema. Começa.", true);
   }
+  function guardarTema(it, patch) {
+    P.Store.alterar("tutor", it.id, patch);
+    var novo = Object.assign({}, it, patch);
+    var tm = temasDe(it.cadeira).filter(function (x) { return x.nome.toLowerCase() === it.tema.toLowerCase(); })[0];
+    if (!tm) return;
+    if (F.dominado(novo) && tm.estado !== "dominado") P.Store.alterar("temas", tm.id, { estado: "dominado", desde: P.hoje() });
+    else if (tm.estado === "por-comecar") P.Store.alterar("temas", tm.id, { estado: "a-estudar", desde: P.hoje() });
+  }
+
+  /* Lista de temas (ecrã inicial do Aprender) */
+  function vistaTemasAprender(box) {
+    var t = S.tut;
+    box.append(h("p", { class: "hint lead" }, "Estudar um tema com o método FASTER: a IA divide o tema em conceitos, faz um diagnóstico para ver de onde partes, e cada sessão segue sempre a mesma ordem: ",
+      h("b", null, "rever de memória → conceito novo → exercícios → erros"), ". Os conceitos voltam para revisão ao fim de 1, 3, 7, 14, 30… dias."));
+    var hoje = P.hoje(), todos = P.Store.lista("tutor").sort(function (a, b) { return b.u - a.u; });
+    var devidos = todos.map(function (x) { return { it: x, d: F.devidos(x, hoje) }; }).filter(function (x) { return x.d.length; });
+    if (devidos.length) {
+      var sec = h("section", null, h("h2", null, "Para explicar de memória hoje"));
+      devidos.forEach(function (x) {
+        sec.append(h("div", { class: "card" }, h("div", { class: "row" }, P.chip(x.it.cadeira), h("b", null, x.it.tema)),
+          h("div", { class: "hint" }, x.d.map(function (c) { return c.nome; }).join(" · ")),
+          h("div", { class: "row" }, btn("Abrir", "primary", function () { abrirTutor(x.it.cadeira, x.it.tema); }))));
+      });
+      box.append(sec);
+    }
+    var tema = h("input", { type: "text", id: "tut-tema", list: "tut-temas", value: t.tema, placeholder: "Ex.: Método das tensões nos nós", autocomplete: "off", on: { input: function (e) { t.tema = e.target.value; } } });
+    box.append(h("div", { class: "card" }, h("div", { class: "fields" },
+      h("div", { class: "field narrow-2" }, h("label", { class: "label", for: "tut-cad" }, "Cadeira"), selCadeira("tut-cad", t.cad, function (v) { t.cad = v; })),
+      campo("tut-tema", "Tema", tema), datalistTemas("tut-temas", t.cad)),
+      h("div", { class: "row" }, btn("Abrir tema", "primary", function () { if (t.cad && t.tema.trim()) abrirTutor(t.cad, t.tema.trim()); else { t.erro = "Escolhe a cadeira e escreve o tema."; redesenhar(); } })),
+      erroBox(t.erro)));
+    if (todos.length) {
+      var l = h("div", { class: "list" });
+      todos.forEach(function (x) {
+        var cs = x.conceitos || [], ut = F.ultimoTeste(x);
+        var info = [cs.length ? cs.filter(function (c) { return c.feito; }).length + "/" + cs.length + " conceitos" : "sem plano",
+          P.plural((x.sessoes || []).length, "sessão", "sessões"), "nível " + (x.nivel || 0) + "/5", ut ? "último teste " + ut.pct + "%" : null].filter(Boolean).join(" · ");
+        l.append(h("div", { class: "item" }, P.chip(x.cadeira),
+          h("div", { class: "body" }, h("div", { class: "t" }, x.tema), h("div", { class: "hint small" }, info)),
+          h("div", { class: "acts" }, btn("Continuar", "", function () { abrirTutor(x.cadeira, x.tema); }),
+            P.botaoApagar("tut" + x.id, function () { P.acao("Tema apagado do Aprender.", function () { P.Store.apagar("tutor", x.id); }); }))));
+      });
+      box.append(h("section", null, h("h2", null, "Os teus temas"), l));
+    }
+  }
+
+  function seletorModo(valor, aoMudar) {
+    return h("div", { class: "stack-s" }, h("div", { class: "row" }, Object.keys(F.MODOS).map(function (k) {
+      return btn(F.MODOS[k].nome, "toggle", function () { aoMudar(k); }, { "aria-pressed": valor === k ? "true" : "false" });
+    })), h("p", { class: "hint small" }, F.MODOS[valor] ? F.MODOS[valor].desc : ""));
+  }
+
+  /* Passo 1: plano de conceitos + diagnóstico */
+  function cartaoPlano(it) {
+    var t = S.tut, pl = t.plano;
+    var card = h("div", { class: "card" }, h("h2", null, "Passo 1 — Plano do tema e diagnóstico"),
+      h("p", { class: "hint" }, "A IA divide «" + it.tema + "» em 4 a 8 conceitos pela ordem certa e faz-te 6 perguntas rápidas (bases incluídas) para ver de onde partes. Responde sem apontamentos; se não souberes, carrega em «Não sei»."));
+    card.append(h("div", { class: "label" }, "Objetivo"), seletorModo(t.modo, function (k) { t.modo = k; redesenhar(); }));
+    var ta = h("textarea", { id: "pl-txt", rows: "4", placeholder: "Opcional: cola o índice da sebenta, o texto dos slides ou o que o professor disse que sai neste tema", on: { input: function (e) { pl.texto = e.target.value; } } });
+    ta.value = pl.texto;
+    card.append(h("div", { class: "field" }, h("label", { class: "label", for: "pl-txt" }, "Material (opcional)"), ta));
+    var fi = h("input", { type: "file", id: "pl-fich", multiple: true, accept: "application/pdf,image/*,.txt,.md", class: "sr", on: { change: async function (e) {
+      var fs = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
+      for (var i = 0; i < fs.length; i++) { try { pl.ficheiros.push(await IA.lerFicheiro(fs[i])); } catch (er) { t.erro = er.message; } }
+      redesenhar();
+    } } });
+    card.append(h("div", { class: "row" }, h("label", { class: "button-like", for: "pl-fich" }, "Anexar PDF ou fotos"), fi,
+      pl.ficheiros.map(function (x, i) { return h("span", { class: "chip" }, x.nome, btn("×", "ghost", function () { pl.ficheiros.splice(i, 1); redesenhar(); }, { "aria-label": "Tirar " + x.nome })); })));
+    card.append(h("div", { class: "row" }, btn(t.aEsperar ? "A preparar…" : "Criar plano e diagnóstico", "primary", function () { criarPlano(it); }, { disabled: t.aEsperar || null }),
+      h("span", { class: "spacer" }),
+      btn("Estudar sem plano", "ghost", function () { t.semPlano[it.id] = true; t.verPlano[it.id] = false; redesenhar(); }, { title: "Só o tutor, sem conceitos nem revisões" })));
+    if (t.erro) card.append(erroBox(t.erro));
+    return card;
+  }
+  function sistemaBase(it) {
+    var c = P.cad(it.cadeira) || P.Store.get().cadeiras[it.cadeira] || { sigla: "", nome: "" };
+    return "És professor de " + c.nome + " (" + c.sigla + ", ISEP, 1.º ano de Engenharia Eletrotécnica e de Computadores). Português de Portugal. Matemática em LaTeX entre $…$.\nSOBRE O ALUNO:\n" + perfil();
+  }
+  var FORMATO_MC = "{\"pergunta\": \"…\", \"opcoes\": [\"…\", \"…\", \"…\", \"…\"], \"certa\": 0, \"explicacao\": \"porque é esta, numa ou duas frases\", \"conceito\": \"nome EXATO de um conceito da lista (ou 'Bases: …')\"}";
+  async function criarPlano(it) {
+    var t = S.tut;
+    if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    t.aEsperar = true; t.erro = ""; redesenhar();
+    var prompt = "Tema: «" + it.tema + "». " + F.MODOS[t.modo].prompt + "\n\n" +
+      "1) Divide o tema em 4 a 8 conceitos/competências pela ordem em que se aprendem. Cada um deve aprender-se numa sessão curta (~20 min) e ter exercícios típicos próprios. Nomes curtos e concretos (máx. 8 palavras), de preferência verbos: «Aplicar o divisor de tensão», «Calcular a resistência equivalente».\n" +
+      "2) Faz um diagnóstico de 6 perguntas de escolha múltipla, da mais fácil para a mais difícil: 2 sobre as bases de que o tema precisa (pré-requisitos de matemática ou de matéria anterior; conceito = «Bases: …») e 4 sobre os conceitos da lista. Perguntas curtas, de compreensão ou cálculo rápido em papel, como nos testes. 4 opções plausíveis, uma certa.\n" +
+      (t.plano.texto.trim() || t.plano.ficheiros.length ? "Usa o material do aluno (abaixo/anexo) para seguir a matéria como é dada nesta cadeira.\n" : "") +
+      "Responde só com JSON: {\"conceitos\": [\"…\"], \"diagnostico\": [" + FORMATO_MC + "]}" +
+      (t.plano.texto.trim() ? "\n\nMATERIAL DO ALUNO:\n" + t.plano.texto.trim() : "");
+    try {
+      var r = await IA.pedirJson({ sistema: sistemaBase(it), mensagens: [{ role: "user", conteudo: [{ tipo: "texto", texto: prompt }].concat(t.plano.ficheiros) }], maxTokens: 5000 });
+      var cs = F.novosConceitos(r.conceitos);
+      if (!cs.length) throw new Error("A IA não devolveu conceitos. Tenta outra vez.");
+      var diag = F.perguntasValidas(r.diagnostico);
+      guardarTema(it, { conceitos: cs, modo: t.modo, diagPendente: diag.length ? diag : null, diag: null, lacunas: [] });
+      t.plano = { texto: "", ficheiros: [] }; t.verPlano[it.id] = false;
+      t.quiz = diag.length ? { tipo: "diag", perguntas: diag, respostas: {} } : null;
+    } catch (e) { t.erro = e.message; }
+    t.aEsperar = false; redesenhar();
+  }
+
+  async function gerarTeste(it) {
+    var t = S.tut, ap = F.aprendidos(it);
+    if (!ap.length) return;
+    if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    t.aEsperar = true; t.erro = ""; redesenhar();
+    var erros = (it.erros || []).slice(0, 8).map(function (e) { return "- [" + e.conceito + "] " + e.pergunta + " → " + e.porque; }).join("\n");
+    var prompt = "Tema: «" + it.tema + "». " + F.MODOS[it.modo || "exame"].prompt + "\n" +
+      "Conceitos já aprendidos (revisões feitas / falhas):\n" + ap.map(function (c) { return "- " + c.nome + " (" + (c.nrev || 0) + " / " + (c.falhas || 0) + ")"; }).join("\n") + "\n" +
+      (erros ? "Erros recentes do aluno:\n" + erros + "\n" : "") +
+      "Faz um mini-teste de 6 perguntas de escolha múltipla sobre estes conceitos, como nos testes do ISEP: compreensão e cálculos curtos em papel. Dá mais peso aos conceitos com menos revisões ou com falhas e aos erros recentes (mesmo tipo de pergunta, números diferentes). 4 opções plausíveis, uma certa.\n" +
+      "Responde só com JSON: {\"perguntas\": [" + FORMATO_MC + "]}";
+    try {
+      var r = await IA.pedirJson({ sistema: sistemaBase(it), prompt: prompt, maxTokens: 4000 });
+      var qs = F.perguntasValidas(r.perguntas || r);
+      if (!qs.length) throw new Error("A IA não devolveu perguntas. Tenta outra vez.");
+      t.quiz = { tipo: "teste", perguntas: qs, respostas: {} };
+    } catch (e) { t.erro = e.message; }
+    t.aEsperar = false; redesenhar(); window.scrollTo(0, 0);
+  }
+
+  function vistaQuiz(it, box) {
+    var t = S.tut, q = t.quiz, diag = q.tipo === "diag";
+    var card = h("div", { class: "card material" }, h("h2", null, diag ? "Diagnóstico" : "Mini-teste"),
+      h("p", { class: "hint" }, diag ? "Responde sem apontamentos. «Não sei» é uma resposta válida: serve para a IA saber por onde começar." : "Como no teste: papel e formulário, sem apontamentos."));
+    var resp = 0;
+    q.perguntas.forEach(function (p, i) {
+      var r = q.respostas[i]; if (r !== undefined) resp++;
+      card.append(h("div", { class: "quiz" }, h("div", { class: "t" }, (i + 1) + ". " + p.pergunta),
+        h("div", { class: "opcoes" }, p.opcoes.map(function (o, j) {
+          var cls = r === undefined ? "" : j === p.certa ? "ok" : j === r ? "warn" : "";
+          return btn(o, "opcao " + cls, function () { if (q.respostas[i] === undefined) { q.respostas[i] = j; redesenhar(); } }, { disabled: r !== undefined && j !== r && j !== p.certa ? true : null });
+        }).concat(r === undefined ? [btn("Não sei", "opcao ghost", function () { q.respostas[i] = -1; redesenhar(); })] : [])),
+        r !== undefined ? h("p", { class: "hint" }, (r === p.certa ? "Certo. " : r === -1 ? "Não sabias. " : "Não. ") + (p.explicacao || "")) : null));
+    });
+    var fim = resp === q.perguntas.length;
+    if (fim) {
+      var pc = F.pct(q.perguntas, q.respostas), falh = F.erradas(q.perguntas, q.respostas);
+      card.append(h("p", { class: "mono" }, "Resultado: " + pc + "% (" + (q.perguntas.length - falh.length) + "/" + q.perguntas.length + ")"));
+      if (falh.length) card.append(h("p", { class: "hint" }, (diag ? "Lacunas: " : "Vão para o caderno de erros e voltam amanhã: ") +
+        falh.map(function (x) { return x.q.conceito; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(" · ")));
+    } else card.append(h("p", { class: "hint mono" }, resp + " de " + q.perguntas.length + " respondidas"));
+    card.append(h("div", { class: "row" },
+      fim ? btn("Guardar e continuar", "primary", function () {
+        var patch = diag ? F.aplicarDiagnostico(it, q.perguntas, q.respostas, P.hoje()) : F.aplicarTeste(it, q.perguntas, q.respostas, P.hoje());
+        guardarTema(it, patch); t.quiz = null;
+        P.toast(diag ? "Diagnóstico guardado: partes de " + patch.diag.pct + "%." : "Mini-teste guardado: " + patch.testes[patch.testes.length - 1].pct + "%.");
+        redesenhar(); window.scrollTo(0, 0);
+      }) : null,
+      h("span", { class: "spacer" }),
+      btn(diag ? "Saltar diagnóstico" : "Cancelar", "ghost", function () { if (diag) guardarTema(it, { diagPendente: null }); t.quiz = null; redesenhar(); })));
+    box.append(card);
+    setTimeout(function () { IA.matematica(card); }, 0);
+  }
+
+  /* Painel FASTER do tema: progresso, sessão de hoje, conceitos e caderno de erros */
+  function painelFaster(it) {
+    var t = S.tut, hoje = P.hoje(), cs = it.conceitos || [], dev = F.devidos(it, hoje), novo = F.proximoNovo(it);
+    var ap = cs.filter(function (c) { return c.feito; }).length, ut = F.ultimoTeste(it), mt = F.meta(it);
+    var wrap = h("div", { class: "stack-s" });
+    var metaIn = h("input", { type: "number", id: "tut-meta", min: "10", max: "100", step: "5", value: String(mt), class: "num", "aria-label": "Meta em %",
+      on: { change: function (e) { var v = parseInt(e.target.value, 10); if (v >= 10 && v <= 100) guardarTema(it, { meta: v }); } } });
+    wrap.append(h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", { class: "label" }, "Progresso"), h("span", { class: "spacer" }),
+        h("span", { class: "mono small" }, "Partida " + (it.diag ? it.diag.pct + "%" : "—") + " → último teste " + (ut ? ut.pct + "%" : "—") + " → meta "), metaIn, h("span", { class: "mono small" }, "%")),
+      h("div", { class: "progress" }, h("div", { style: "width:" + (cs.length ? ap / cs.length * 100 : 0) + "%" })),
+      h("div", { class: "hint small" }, ap + "/" + cs.length + " conceitos aprendidos · nível " + (it.nivel || 0) + "/5 · objetivo: " + (F.MODOS[it.modo || "exame"] || F.MODOS.exame).nome +
+        (it.lacunas && it.lacunas.length ? " · lacunas do diagnóstico: " + it.lacunas.join(", ") : ""))));
+
+    var passos = [
+      ["Rever de memória", dev.length ? dev.map(function (c) { return c.nome; }).join(" · ") + " — explicas por palavras tuas ou resolves um mini-exercício" : "nada para rever hoje (salta)", "~10 min"],
+      ["Conceito novo", novo ? novo.nome : "todos aprendidos: faz um mini-teste", "~20 min"],
+      ["Exercícios do tipo do teste", "um de cada vez, com foto da resolução se quiseres", "~40 min"],
+      ["Erros", "o tutor volta ao que falhaste com um exercício parecido", "~15 min"],
+      ["Terminar sessão", "guarda o que aprendeste, agenda as revisões e o caderno de erros", "~5 min"]
+    ];
+    var sessao = h("div", { class: "card" }, h("h2", null, "Sessão de hoje"),
+      h("ol", { class: "passos" }, passos.map(function (p) { return h("li", null, h("b", null, p[0]), " — ", p[1], " ", h("span", { class: "hint small mono" }, p[2])); })));
+    var acoes = h("div", { class: "row" });
+    if (!it.mensagens.length) acoes.append(btn(t.aEsperar ? "…" : "Começar sessão", "primary", function () { enviarTutor("Começa a sessão de hoje.", true); }, { disabled: t.aEsperar || null }));
+    acoes.append(btn(t.aEsperar ? "…" : "Mini-teste (6 perguntas)", "", function () { gerarTeste(it); },
+      { disabled: t.aEsperar || !ap || null, title: ap ? "Escolha múltipla sobre os conceitos aprendidos" : "Primeiro aprende pelo menos um conceito" }));
+    if (it.diagPendente && it.diagPendente.length) acoes.append(btn("Fazer o diagnóstico", "", function () { t.quiz = { tipo: "diag", perguntas: it.diagPendente, respostas: {} }; redesenhar(); }));
+    sessao.append(acoes);
+    wrap.append(sessao);
+
+    var lista = h("div", { class: "list" }, cs.map(function (c, i) {
+      var estado = !c.feito ? "por aprender" : c.proxima <= hoje ? "rever hoje" : "rever " + P.curta(c.proxima);
+      return h("div", { class: "item" },
+        h("button", { type: "button", class: "estado-t conceito " + (c.feito ? "dominado" : "por-comecar"), title: c.feito ? "Marcar como por aprender" : "Marcar como aprendido", on: { click: function () {
+          var novaLista = cs.map(function (x) { return Object.assign({}, x); });
+          novaLista[i] = c.feito ? Object.assign({}, c, { feito: false, aprendido: null, nrev: 0, proxima: null }) : F.aprender(c, hoje);
+          guardarTema(it, { conceitos: novaLista });
+        } } }, c.feito ? "✓" : "○"),
+        h("div", { class: "body" }, h("div", { class: "t" }, (i + 1) + ". " + c.nome),
+          h("div", { class: "hint small" }, estado + (c.feito ? " · " + P.plural(c.nrev || 0, "revisão", "revisões") + (c.falhas ? " · " + P.plural(c.falhas, "falha", "falhas") : "") : ""))));
+    }));
+    wrap.append(h("details", { class: "feitos" }, h("summary", null, "Conceitos do tema (" + cs.length + ")"), lista,
+      h("div", { class: "row" }, btn("Refazer plano", "ghost", function () {
+        P.acao("Plano apagado.", function () { guardarTema(it, { conceitos: [], diag: null, diagPendente: null, lacunas: [] }); });
+      }, { title: "Apaga os conceitos e o diagnóstico deste tema (o caderno de erros fica)" }))));
+
+    var ers = it.erros || [];
+    if (ers.length) wrap.append(h("details", { class: "feitos" }, h("summary", null, "Caderno de erros (" + ers.length + ")"),
+      h("div", { class: "list" }, ers.map(function (e, i) {
+        return h("div", { class: "item" }, h("div", { class: "body" },
+          h("div", { class: "t" }, e.pergunta), e.tua ? h("div", { class: "small" }, h("b", null, "Tu: "), e.tua) : null,
+          e.certa ? h("div", { class: "small" }, h("b", null, "Certo: "), e.certa) : null, e.porque ? h("div", { class: "hint small" }, e.porque) : null,
+          h("div", { class: "hint small" }, P.curta(e.d) + (e.conceito ? " · " + e.conceito : ""))),
+          h("div", { class: "acts" }, btn("×", "ghost", function () { guardarTema(it, { erros: ers.filter(function (x, j) { return j !== i; }) }); }, { "aria-label": "Tirar este erro" })));
+      }))));
+    return wrap;
+  }
+
   function vistaTutor(box) {
     var t = S.tut, it = t.id ? P.Store.item("tutor", t.id) : null;
-    if (!it) {
-      box.append(h("p", { class: "hint lead" }, "Um professor particular por tema, em várias sessões. Não te dá as respostas: faz-te perguntas, dá-te um exercício de cada vez e pistas quando encalhas. No fim de cada sessão guarda um resumo e uma cheat sheet."));
-      var tema = h("input", { type: "text", id: "tut-tema", list: "tut-temas", value: t.tema, placeholder: "Ex.: Método das tensões nos nós", autocomplete: "off", on: { input: function (e) { t.tema = e.target.value; } } });
-      box.append(h("div", { class: "card" }, h("div", { class: "fields" },
-        h("div", { class: "field narrow-2" }, h("label", { class: "label", for: "tut-cad" }, "Cadeira"), selCadeira("tut-cad", t.cad, function (v) { t.cad = v; })),
-        campo("tut-tema", "Tema", tema), datalistTemas("tut-temas", t.cad)),
-        h("div", { class: "row" }, btn("Começar", "primary", function () { if (t.cad && t.tema.trim()) { if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; } abrirTutor(t.cad, t.tema.trim()); } })),
-        erroBox(t.erro)));
-      var todos = P.Store.lista("tutor").sort(function (a, b) { return b.u - a.u; });
-      if (todos.length) {
-        var l = h("div", { class: "list" });
-        todos.forEach(function (x) {
-          l.append(h("div", { class: "item" }, P.chip(x.cadeira),
-            h("div", { class: "body" }, h("div", { class: "t" }, x.tema), h("div", { class: "hint small" }, P.plural((x.sessoes || []).length, "sessão", "sessões") + " · nível " + (x.nivel || 0) + "/5")),
-            h("div", { class: "acts" }, btn("Continuar", "", function () { S.tut.id = x.id; S.tut.erro = ""; redesenhar(); if (!x.mensagens.length) enviarTutor("Vamos continuar de onde ficámos.", true); }),
-              P.botaoApagar("tut" + x.id, function () { P.acao("Tutor apagado.", function () { P.Store.apagar("tutor", x.id); }); }))));
-        });
-        box.append(h("section", null, h("h2", null, "Os teus temas"), l));
-      }
+    if (!it || it.del) { S.tut.id = null; vistaTemasAprender(box); return; }
+    it.mensagens = it.mensagens || [];
+    box.append(h("div", { class: "row" }, btn("← Temas", "ghost", function () { S.tut.id = null; S.tut.quiz = null; redesenhar(); }), h("span", { class: "spacer" }),
+      P.chip(it.cadeira), h("b", null, it.tema)));
+    var temPlano = (it.conceitos || []).length > 0;
+    if (t.quiz) { vistaQuiz(it, box); if (t.erro) box.append(erroBox(t.erro)); return; }
+    if (!temPlano && (t.verPlano[it.id] || (!it.mensagens.length && !t.semPlano[it.id]))) {
+      box.append(cartaoPlano(it));
+      if (t.verPlano[it.id]) box.append(h("div", { class: "row" }, btn("Voltar à conversa", "ghost", function () { t.verPlano[it.id] = false; redesenhar(); })));
       return;
     }
-    var c = P.cad(it.cadeira) || P.Store.get().cadeiras[it.cadeira];
-    box.append(h("div", { class: "row" }, btn("← Temas", "ghost", function () { S.tut.id = null; redesenhar(); }), h("span", { class: "spacer" }),
-      P.chip(it.cadeira), h("b", null, it.tema)));
-    box.append(h("div", { class: "row" }, h("span", { class: "label" }, "Nível " + (it.nivel || 0) + "/5"),
+    if (temPlano) box.append(painelFaster(it));
+    else box.append(h("div", { class: "row" }, h("span", { class: "label" }, "Nível " + (it.nivel || 0) + "/5"),
       h("div", { class: "progress grow" }, h("div", { style: "width:" + ((it.nivel || 0) / 5 * 100) + "%" })),
-      h("span", { class: "hint" }, P.plural((it.sessoes || []).length, "sessão", "sessões"))));
+      btn("Criar plano FASTER", "ghost", function () { t.verPlano[it.id] = true; redesenhar(); }, { title: "Divide o tema em conceitos, com diagnóstico e revisões" })));
     if (it.cheatsheet) box.append(h("details", { class: "feitos", open: t.verCheat || null, on: { toggle: function (e) { t.verCheat = e.target.open; } } },
       h("summary", null, "Cheat sheet deste tema"), h("div", { class: "card material" }, md(it.cheatsheet))));
+    if (!temPlano && !it.mensagens.length) box.append(h("div", { class: "row" }, btn("Começar sessão", "primary", function () { enviarTutor("Olá! Quero aprender este tema. Começa.", true); }, { disabled: t.aEsperar || null })));
     var chat = h("div", { class: "chat", id: "chat-tut" });
     it.mensagens.forEach(function (m, i) { if (!(i === 0 && m.oculta)) chat.append(bolha(m)); });
     if (t.aEsperar) chat.append(h("div", { class: "msg assistant a-pensar" }, "A pensar…"));
-    box.append(chat);
+    if (it.mensagens.length || t.aEsperar) box.append(chat);
     if (t.erro) box.append(erroBox(t.erro));
-    var ta = h("textarea", { id: "tut-in", rows: "2", placeholder: "A tua resposta ou dúvida… (podes anexar uma foto da tua resolução)", on: {
+    if (!it.mensagens.length && !t.aEsperar) return;
+    var ta = h("textarea", { id: "tut-in", rows: "2", placeholder: "A tua resposta, explicação ou dúvida… (podes anexar uma foto da tua resolução)", on: {
       input: function (e) { t.texto = e.target.value; },
       keydown: function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarTutor(); } } } });
     ta.value = t.texto;
@@ -553,22 +766,40 @@
     box.append(h("div", { class: "row" }, h("label", { class: "button-like", for: "tut-foto" }, t.imagem ? "Foto: " + t.imagem.nome : "Anexar foto da resolução"), fi,
       t.imagem ? btn("Tirar foto", "ghost", function () { t.imagem = null; redesenhar(); }) : null,
       h("span", { class: "spacer" }),
-      btn(t.aEsperar ? "…" : "Terminar sessão", "", terminarSessao, { disabled: t.aEsperar || it.mensagens.length < 3 || null, title: "Guarda um resumo, atualiza a cheat sheet e o nível" })));
+      btn(t.aEsperar ? "…" : "Terminar sessão", "", terminarSessao, { disabled: t.aEsperar || it.mensagens.length < 3 || null, title: "Guarda o que aprendeste, agenda as revisões, atualiza a cheat sheet e o caderno de erros" })));
     setTimeout(function () { var el = document.getElementById("chat-tut"); if (el) { el.scrollTop = el.scrollHeight; IA.matematica(el); } }, 0);
   }
+
+  function blocoFaster(it) {
+    var cs = it.conceitos || [];
+    if (!cs.length) return "";
+    var hoje = P.hoje(), dev = F.devidos(it, hoje), novo = F.proximoNovo(it);
+    var ers = (it.erros || []).slice(0, 6).map(function (e) { return "- [" + (e.conceito || "?") + "] " + e.pergunta + (e.porque ? " → " + e.porque : ""); }).join("\n");
+    return "\n\n" + (F.MODOS[it.modo || "exame"] || F.MODOS.exame).prompt + "\n" +
+      "PLANO DO TEMA (conceitos, pela ordem):\n" + cs.map(function (c, i) { return (i + 1) + ". " + c.nome + (c.feito ? " [aprendido]" : ""); }).join("\n") + "\n" +
+      (it.diag ? "Diagnóstico inicial: " + it.diag.pct + "%." + (it.lacunas && it.lacunas.length ? " Lacunas: " + it.lacunas.join("; ") + " (se forem bases, trata-as em 2-3 minutos quando aparecerem, sem desviar a sessão)." : "") + "\n" : "") +
+      (ers ? "ERROS RECENTES DO ALUNO:\n" + ers + "\n" : "") +
+      "ESTRUTURA DE CADA SESSÃO (método FASTER), por esta ordem e um passo de cada vez:\n" +
+      "a) Revisão — " + (dev.length ? "conceitos para rever hoje: " + dev.map(function (c) { return "«" + c.nome + "»"; }).join(", ") + ". Para cada um, pede-lhe que o explique de memória por palavras dele, como se ensinasse um colega, OU que o aplique num mini-exercício (alterna). Avalia: certo / incompleto / errado; se falhar, dá uma pista, não a resposta." : "não há conceitos para rever hoje: salta este passo.") + "\n" +
+      "b) Conceito novo — " + (novo ? "«" + novo.nome + "». Primeiro uma pergunta rápida para ver o que já sabe; depois o mínimo de explicação, visual." : "todos os conceitos estão aprendidos: faz exercícios de teste que misturem vários conceitos e diz-lhe para fazer o mini-teste.") + "\n" +
+      "c) Exercícios do tipo do teste sobre esse conceito, um de cada vez, a subir de dificuldade.\n" +
+      "d) Erros — quando ele errar, diz claramente qual foi o erro e porquê; antes de acabar, volta a um exercício parecido com o que falhou (ou com os erros recentes acima).\n" +
+      "e) Ensinar — no fim do conceito pede-lhe que o explique como numa pergunta de desenvolvimento do teste, e corrige.\n" +
+      "Começa cada mensagem com o passo em negrito (ex.: **Revisão 1/2**, **Conceito novo**, **Exercício 2**, **Erros**). Quando a sessão chegar ao fim ou ele disser que tem de parar, diz-lhe para carregar em «Terminar sessão».";
+  }
   function sistemaTutor(it) {
-    var c = P.cad(it.cadeira) || P.Store.get().cadeiras[it.cadeira] || { sigla: "", nome: "" };
-    var ant = (it.sessoes || []).slice(-4).map(function (s, i) { return "- " + s.d + ": " + s.resumo; }).join("\n");
-    return "És um professor particular de " + c.nome + " (" + c.sigla + ", ISEP) para um estudante do 1.º ano de engenharia. Tema: «" + it.tema + "». Português de Portugal.\n" +
+    var ant = (it.sessoes || []).slice(-4).map(function (s) { return "- " + s.d + ": " + s.resumo; }).join("\n");
+    var temPlano = (it.conceitos || []).length > 0;
+    return sistemaBase(it) + "\nÉs o professor particular dele no tema «" + it.tema + "».\n" +
       "MÉTODO (cumpre sempre, mesmo que o aluno peça o contrário):\n" +
-      "1. Na primeira mensagem de uma sessão, faz um diagnóstico rápido: uma pergunta ou mini-exercício para ver o que ele já sabe.\n" +
+      (temPlano ? "" : "1. Na primeira mensagem de uma sessão, faz um diagnóstico rápido: uma pergunta ou mini-exercício para ver o que ele já sabe.\n") +
       "2. Explica só o mínimo necessário, com uma imagem mental, esquema ou analogia visual. Nunca blocos longos de teoria.\n" +
-      "3. Depois dá UM exercício do tipo dos testes e espera pela tentativa dele.\n" +
+      "3. Dá UM exercício do tipo dos testes de cada vez e espera pela tentativa dele.\n" +
       "4. Nunca dês a resolução completa antes de ele tentar. Se errar, aponta onde está o erro e dá uma pista; se encalhar duas vezes, mostra só o passo seguinte.\n" +
       "5. Mensagens curtas (máx. ~120 palavras), um passo de cada vez, e termina com uma pergunta ou tarefa concreta.\n" +
-      "6. Matemática em LaTeX entre $…$. Se ele enviar uma foto da resolução, corrige-a linha a linha.\n" +
-      "7. Ele usa formulário nos testes: o objetivo é saber aplicar e resolver, não decorar.\n\n" +
-      "SOBRE O ALUNO:\n" + perfil() + "\n" +
+      "6. Se ele enviar uma foto da resolução, corrige-a linha a linha.\n" +
+      "7. Ele usa formulário nos testes: o objetivo é saber aplicar e resolver, não decorar." +
+      blocoFaster(it) + "\n" +
       (ant ? "\nSESSÕES ANTERIORES (resumos):\n" + ant + "\n" : "") +
       (it.cheatsheet ? "\nCHEAT SHEET ATUAL:\n" + it.cheatsheet + "\n" : "") +
       "\nNível atual do aluno neste tema: " + (it.nivel || 0) + "/5.";
@@ -601,23 +832,26 @@
     t.aEsperar = true; t.erro = ""; redesenhar();
     try {
       var conversa = it.mensagens.map(function (m) { return (m.role === "user" ? "ALUNO: " : "TUTOR: ") + m.texto; }).join("\n\n");
+      var temPlano = (it.conceitos || []).length > 0;
       var r = await IA.pedirJson({
         sistema: sistemaTutor(it),
         prompt: "A sessão terminou. Conversa da sessão:\n\n" + conversa + "\n\nResponde só com JSON: {\"resumo\": \"2-3 frases: o que se trabalhou, o que ele já faz bem e o que falhou\", " +
           "\"cheatsheet\": \"cheat sheet COMPLETA e atualizada do tema em Markdown (fórmulas, método em passos, erros a evitar), máx. 250 palavras, juntando a anterior\", " +
-          "\"nivel\": 0-5 (0 = nada, 3 = faz exercícios típicos com pistas, 5 = faz sozinho exercícios de teste), \"proximo\": \"o que fazer na próxima sessão, numa frase\"}",
-        maxTokens: 3000
+          "\"nivel\": 0-5 (0 = nada, 3 = faz exercícios típicos com pistas, 5 = faz sozinho exercícios de teste), \"proximo\": \"o que fazer na próxima sessão, numa frase\"" +
+          (temPlano ? ", \"aprendidos\": [\"nomes EXATOS dos conceitos do plano que trabalhou nesta sessão e já consegue aplicar (pode ser vazio)\"], " +
+            "\"revistos\": [{\"conceito\": \"nome EXATO\", \"bem\": true}] (só os conceitos que reviu de memória nesta sessão; bem = explicou/aplicou sem ajuda), " +
+            "\"erros\": [{\"conceito\": \"nome\", \"pergunta\": \"enunciado curto\", \"tua\": \"o que ele fez\", \"certa\": \"o certo\", \"porque\": \"a causa do erro, numa frase\"}] (só erros reais desta sessão, máx. 5)" : "") + "}",
+        maxTokens: 3500
       });
       var nivel = Math.max(0, Math.min(5, parseInt(r.nivel, 10) || it.nivel || 0));
-      P.Store.alterar("tutor", it.id, {
+      var patch = {
         sessoes: (it.sessoes || []).concat([{ d: P.hoje(), resumo: (r.resumo || "") + (r.proximo ? " Próxima: " + r.proximo : "") }]).slice(-20),
         cheatsheet: r.cheatsheet || it.cheatsheet || "", nivel: nivel, mensagens: []
-      });
-      // nível 4+ → tema dominado no Programa
-      var tm = temasDe(it.cadeira).filter(function (x) { return x.nome.toLowerCase() === it.tema.toLowerCase(); })[0];
-      if (tm && nivel >= 4 && tm.estado !== "dominado") P.Store.alterar("temas", tm.id, { estado: "dominado", desde: P.hoje() });
-      else if (tm && tm.estado === "por-comecar") P.Store.alterar("temas", tm.id, { estado: "a-estudar", desde: P.hoje() });
-      P.toast("Sessão guardada. Nível " + nivel + "/5." + (r.proximo ? " Próxima: " + r.proximo : ""));
+      };
+      if (temPlano) Object.assign(patch, F.aplicarSessao(it, r, P.hoje()));
+      guardarTema(it, patch);
+      var nAp = temPlano ? patch.conceitos.filter(function (c) { return c.feito; }).length : 0;
+      P.toast("Sessão guardada. Nível " + nivel + "/5" + (temPlano ? " · " + nAp + "/" + patch.conceitos.length + " conceitos" : "") + "." + (r.proximo ? " Próxima: " + r.proximo : ""));
       t.verCheat = true;
     } catch (e) { t.erro = e.message; }
     t.aEsperar = false; redesenhar();
@@ -626,7 +860,7 @@
   /* =====================================================================
    * Separador
    * ===================================================================== */
-  var SUBS = [["programa", "Programa"], ["conversa", "Conversa"], ["material", "Material"], ["tutor", "Tutor"]];
+  var SUBS = [["programa", "Programa"], ["tutor", "Aprender"], ["conversa", "Conversa"], ["material", "Material"]];
   function desenhar() {
     var box = document.getElementById("v-ia"); if (!box) return;
     box.replaceChildren();
@@ -644,6 +878,6 @@
 
   window.Assistente = {
     render: function (api) { P = api; desenhar(); },
-    abrirTutor: function (cid, tema) { abrirTutor(cid, tema); }
+    abrirTutor: function (cid, tema, api) { if (!P) P = api; abrirTutor(cid, tema); }
   };
 })();

@@ -22,10 +22,10 @@ Plano atual: FEELE à segunda e quinta, MATE1 à terça e quarta, sexta e doming
 
 Separador **Assistente**, com a IA à escolha em Definições: **Gemini** (gratuito), **Claude** ou **ChatGPT** (pagos por utilização na API). A chave fica só no aparelho.
 
-- **Programa**: temas de cada cadeira pela ordem da matéria (escritos à mão ou organizados pela IA a partir do programa), estado *Por começar / A estudar / Dominado*, data do teste e ritmo necessário (temas por semana). Cada tema liga aos exercícios do Gemini Notebook, ao Tutor e ao Material.
+- **Programa**: temas de cada cadeira pela ordem da matéria (escritos à mão ou organizados pela IA a partir do programa), estado *Por começar / A estudar / Dominado*, data do teste e ritmo necessário (temas por semana). Cada tema liga aos exercícios do Gemini Notebook, ao Aprender e ao Material.
 - **Conversa**: assistente do semestre que vê o plano, os temas, a fila e as revisões ("O que faço hoje?", "Plano até ao teste").
 - **Material**: a partir de apontamentos, slides ou PDF gera um **guia de estudo**, **cartões + quiz + metas** ou um **mini-curso**. Tudo acaba em exercícios que vão para a fila com um toque; os cartões copiam-se para o Memo. O que se guarda sincroniza entre aparelhos.
-- **Tutor**: professor por tema, em várias sessões. Faz perguntas e dá um exercício de cada vez (aceita foto da resolução), sem dar respostas antes da tentativa. No fim de cada sessão guarda um resumo, atualiza a cheat sheet e o nível (0–5); a partir do nível 4 o tema fica *Dominado*.
+- **Aprender** (método FASTER do learn-faster-kit + tutor do *teach*): por tema, a IA cria um **plano de 4–8 conceitos** e um **diagnóstico** de 6 perguntas (bases incluídas) para ver de onde partes. Cada sessão segue sempre a mesma ordem: **rever de memória** os conceitos do dia (explicar por palavras tuas ou mini-exercício) → **conceito novo** → **exercícios do tipo do teste** (aceita foto da resolução) → **erros**. "Terminar sessão" marca os conceitos aprendidos, agenda as revisões (1, 3, 7, 14, 30, 60, 90 dias), atualiza a cheat sheet, o nível (0–5) e o **caderno de erros**. **Mini-testes** de 6 perguntas medem o progresso (partida → último teste → meta). Os conceitos a rever aparecem no ecrã **Hoje**. O tema fica *Dominado* com nível 4+ ou com todos os conceitos aprendidos e o último mini-teste na meta.
 
 ## Estrutura
 
@@ -36,8 +36,9 @@ js/store.js           dados no aparelho + junção entre aparelhos
 js/sync.js            sincronização com o gist
 js/app.js             interface e regras (plano, fila, revisões)
 js/ia.js              ligação ao Claude, Gemini ou ChatGPT (igual no site de Matemática)
-js/assistente.js      separador Assistente (programa, conversa, material, tutor)
-sw.js                 funcionamento offline
+js/faster.js          método FASTER: conceitos, revisões espaçadas, diagnóstico, mini-testes
+js/assistente.js      separador Assistente (programa, aprender, conversa, material)
+sw.js                 funcionamento offline (rede primeiro, cópia guardada sem internet)
 manifest.webmanifest  instalação como app
 icons/                ícones
 ```
