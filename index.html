@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=2026-11-29.5">
+<link rel="stylesheet" href="css/style.css?v=2026-11-29.6">
 </head>
 <body>
 <div class="app">
@@ -36,6 +36,8 @@
       <div class="grupo">Ajuda da IA</div>
       <a href="#conversa" data-view="conversa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Conversa</span></a>
       <a href="#material" data-view="material"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Criar material</span></a>
+      <div class="grupo">Saber aprender</div>
+      <a href="#learn" data-view="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h5"/></svg><span>Learn to Learn</span></a>
       <div class="grupo">Organizar</div>
       <a href="#programa" data-view="programa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h6"/><path d="m16 17 2 2 4-4"/></svg><span>Temas das cadeiras</span></a>
       <a href="#plano" data-view="plano"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Plano da semana</span></a>
@@ -135,8 +137,135 @@
   <main id="v-ia" class="view" hidden></main>
 
   <!-- DEFINIÇÕES -->
+  <!-- LEARN TO LEARN: factos dos investigadores (estático) -->
+  <main id="v-learn" class="view learn" hidden>
+    <p class="hint small">A referência de cada investigador está no fim do cartão.</p>
+
+    <section class="card">
+      <div class="learn-head"><h2>Robert e Elizabeth Bjork</h2><span class="chip">Psicologia cognitiva · UCLA</span></div>
+      <ul>
+        <li>A memória tem duas forças diferentes: a <b>força de armazenamento</b> (quão bem algo está guardado) e a <b>força de recuperação</b> (quão fácil é lembrá-lo agora).</li>
+        <li>O desempenho durante o estudo não mostra a aprendizagem: o que parece correr bem no momento muitas vezes esquece-se depressa.</li>
+        <li><b>Dificuldades desejáveis</b>: condições que tornam o estudo mais lento e difícil, mas melhoram a memória e a transferência a longo prazo.</li>
+        <li>Exemplos de dificuldades desejáveis: <b>espaçar</b> o estudo, <b>intercalar</b> temas, <b>variar</b> as condições e <b>testar-se ou gerar</b> a resposta em vez de reler.</li>
+        <li>As pessoas preferem métodos piores (estudar tudo de seguida, reler, um tema de cada vez) porque estes dão uma falsa sensação de domínio.</li>
+      </ul>
+      <p class="hint small">Bjork &amp; Bjork (1992, 2011, 2020) · Bjork (1994)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>John Dunlosky e colegas</h2><span class="chip">Psicologia da educação · Kent State</span></div>
+      <ul>
+        <li>Avaliaram 10 técnicas de estudo em várias idades, matérias e tipos de teste.</li>
+        <li><b>Utilidade alta</b>: testar-se (<i>practice testing</i>) e espaçar o estudo (<i>distributed practice</i>).</li>
+        <li><b>Utilidade moderada</b>: perguntar-se porquê (<i>elaborative interrogation</i>), explicar a si próprio (<i>self-explanation</i>) e intercalar temas (<i>interleaving</i>).</li>
+        <li><b>Utilidade baixa</b>: reler, sublinhar, resumir, mnemónicas com palavras-chave e imaginar o texto.</li>
+        <li>Testes em que tens de gerar a resposta (recordar, resposta curta) funcionam melhor do que reconhecê-la (escolha múltipla).</li>
+      </ul>
+      <p class="hint small">Dunlosky, Rawson, Marsh, Nathan &amp; Willingham (2013) · confirmado por Donoghue &amp; Hattie (2021)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Michelene Chi · Kiran Bisra</h2><span class="chip">Autoexplicação</span></div>
+      <ul>
+        <li>Os alunos que explicam a si próprios os exemplos resolvidos aprendem bastante mais do que os que não o fazem (Chi, 1989).</li>
+        <li>O efeito pode ser provocado: basta pedir ao aluno que se explique.</li>
+        <li>Meta-análise de 64 estudos (~6000 participantes): efeito médio <b>g = 0,55</b>.</li>
+        <li>O efeito varia com a tarefa: <b>0,79</b> ao estudar texto, <b>0,48</b> ao resolver problemas, <b>0,36</b> ao estudar exemplos resolvidos.</li>
+      </ul>
+      <p class="hint small">Chi et al. (1989) · Bisra et al. (2018)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>John Sweller</h2><span class="chip">Teoria da carga cognitiva · UNSW</span></div>
+      <ul>
+        <li>A <b>memória de trabalho é muito limitada</b>: só aguenta poucos elementos novos ao mesmo tempo.</li>
+        <li><b>Efeito do exemplo resolvido</b>: para principiantes, estudar exemplos resolvidos ensina mais do que resolver problemas sozinho. É o efeito mais estudado da teoria.</li>
+        <li><b>Reversão pela experiência</b>: quando já dominas o tema, os exemplos resolvidos e as explicações extra deixam de ajudar e podem atrapalhar.</li>
+        <li>A ajuda deve ir sendo retirada à medida que o aluno avança, até resolver sem apoio.</li>
+      </ul>
+      <p class="hint small">Sweller (1988) · Kalyuga, Ayres, Chandler &amp; Sweller (2003)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Stanislas Dehaene</h2><span class="chip">Neurociência · Collège de France</span></div>
+      <ul>
+        <li>Aprender é <b>construir um modelo interno</b> do mundo e ir corrigindo-o.</li>
+        <li>Os <b>quatro pilares da aprendizagem</b>:
+          <ul>
+            <li><b>Atenção</b>: escolhe os sinais relevantes.</li>
+            <li><b>Envolvimento ativo</b>: curiosidade e formular hipóteses.</li>
+            <li><b>Feedback do erro</b>: corrige o modelo quando a realidade contraria a expectativa.</li>
+            <li><b>Consolidação</b>: passa o conhecimento para a memória de longo prazo, e o sono é peça chave.</li>
+          </ul>
+        </li>
+        <li>Os quatro complementam-se: nenhum chega sozinho.</li>
+        <li>Errar não é falhar. O erro, seguido de feedback rápido, é o motor da aprendizagem.</li>
+      </ul>
+      <p class="hint small">Dehaene, <i>How We Learn</i> (2020)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Matthew Walker</h2><span class="chip">Neurociência do sono · Berkeley</span></div>
+      <ul>
+        <li>O sono <b>depois</b> de aprender consolida a memória.</li>
+        <li>O sono <b>antes</b> de aprender também conta: sem ele, o cérebro forma pior as memórias novas.</li>
+        <li>As fases do sono têm papéis diferentes: o sono profundo (NREM) ajuda sobretudo factos e conceitos; o sono REM ajuda sobretudo competências e procedimentos.</li>
+        <li>Dormir é uma etapa da aprendizagem, não um intervalo dela.</li>
+      </ul>
+      <p class="hint small">Walker &amp; Stickgold (2004) · Yoo et al. (2007) · Walker (2008)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Barbara Oakley</h2><span class="chip">Engenharia e divulgação · Oakland University</span></div>
+      <ul>
+        <li>O cérebro alterna entre dois modos: <b>focado</b> (concentração intensa no problema) e <b>difuso</b> (mente solta, a descansar ou a fazer outra coisa).</li>
+        <li>Problemas difíceis precisam dos dois. Quando se encalha, uma pausa (andar, um duche) ajuda a ver outra saída.</li>
+        <li><b>Chunks</b>: um procedimento praticado até se tornar um bloco automático liberta a memória de trabalho para o resto do problema.</li>
+        <li>Juntou estes resultados com o neurocientista Terrence Sejnowski no curso "Learning How to Learn", com perto de 2 milhões de alunos.</li>
+        <li>Nota: "focado/difuso" é uma forma de explicar, não uma descoberta experimental própria.</li>
+      </ul>
+      <p class="hint small">Oakley, <i>A Mind for Numbers</i> (2014) · Oakley &amp; Sejnowski, <i>Learning How to Learn</i> (Coursera)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Anders Ericsson</h2><span class="chip">Psicologia da especialização · Florida State</span></div>
+      <ul>
+        <li>Definiu a <b>prática deliberada</b> (1993): treino a sós, com objetivos concretos, no limite das tuas capacidades e com feedback.</li>
+        <li>Nas academias de música, os melhores violinistas tinham acumulado mais horas de prática deliberada a sós.</li>
+        <li>A meta-análise de Macnamara (2014) concluiu que a quantidade de prática deliberada explica bem menos de metade das diferenças de desempenho: jogos 26%, música 21%, desporto 18%, <b>educação 4%</b>.</li>
+        <li>Ericsson respondeu que a análise misturava treino que não cumpria a definição, e que o que importa é a <b>qualidade</b> da prática, não só as horas.</li>
+        <li>A "regra das 10 000 horas" foi uma popularização de Malcolm Gladwell, não uma conclusão de Ericsson.</li>
+      </ul>
+      <p class="hint small">Ericsson, Krampe &amp; Tesch-Römer (1993) · Macnamara, Hambrick &amp; Oswald (2014) · Ericsson &amp; Harwell (2019)</p>
+    </section>
+
+    <section class="card">
+      <div class="learn-head"><h2>Carol Dweck</h2><span class="chip">Psicologia da motivação · Stanford</span></div>
+      <ul>
+        <li>Propôs duas <b>mentalidades</b>: <i>fixa</i> (a inteligência não muda) e <i>de crescimento</i> (desenvolve-se com esforço).</li>
+        <li>Meta-análises de Sisk et al. (2018): a ligação entre mentalidade e resultados escolares é fraca.</li>
+        <li>Revisão de Macnamara &amp; Burgoyne (2023): as intervenções de mentalidade têm um efeito médio de <b>d = 0,05</b>, que deixa de ser significativo depois de corrigir o viés de publicação.</li>
+        <li>Outras análises encontram efeitos pequenos só em alguns grupos de alunos em risco. O tema continua em debate.</li>
+      </ul>
+      <p class="hint small">Dweck (2006) · Sisk et al. (2018) · Macnamara &amp; Burgoyne (2023)</p>
+    </section>
+
+    <section class="card learn-acordo">
+      <h2>Onde todos concordam</h2>
+      <ol>
+        <li>Gerar a resposta (testar-se, explicar, resolver) é melhor do que reler.</li>
+        <li>Espaçar e intercalar o estudo.</li>
+        <li>Errar e receber feedback rápido.</li>
+        <li>Exemplos resolvidos quando és principiante; exercícios sozinho depois.</li>
+        <li>Dormir bem, antes e depois de estudar.</li>
+        <li>Sentir que está a correr bem engana: o estudo eficaz parece mais difícil.</li>
+      </ol>
+    </section>
+  </main>
+
   <main id="v-definicoes" class="view" hidden>
-    <p class="hint small mono" id="versao">Versão 2026-11-29.5 (modo Feynman)</p>
+    <p class="hint small mono" id="versao">Versão 2026-11-29.6 (Learn to Learn)</p>
     <section class="card">
       <h2>Sincronizar entre aparelhos</h2>
       <div id="sync-off">
@@ -202,11 +331,11 @@
 </div><!-- .app -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/store.js?v=2026-11-29.5"></script>
-<script src="js/ia.js?v=2026-11-29.5"></script>
-<script src="js/sync.js?v=2026-11-29.5"></script>
-<script src="js/faster.js?v=2026-11-29.5"></script>
-<script src="js/assistente.js?v=2026-11-29.5"></script>
-<script src="js/app.js?v=2026-11-29.5"></script>
+<script src="js/store.js?v=2026-11-29.6"></script>
+<script src="js/ia.js?v=2026-11-29.6"></script>
+<script src="js/sync.js?v=2026-11-29.6"></script>
+<script src="js/faster.js?v=2026-11-29.6"></script>
+<script src="js/assistente.js?v=2026-11-29.6"></script>
+<script src="js/app.js?v=2026-11-29.6"></script>
 </body>
 </html>

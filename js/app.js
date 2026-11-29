@@ -8,7 +8,7 @@
   var ESCADA = [2, 7, 21, 45, 90, 180]; // dias até à próxima revisão, por nível
   var FALHOU_DIAS = 2;
   var CORES = ["c1", "c2", "c3", "c4", "c5", "c6"];
-  var VISTAS = ["hoje", "aprender", "feynman", "revisoes", "fila", "conversa", "material", "programa", "plano", "definicoes"];
+  var VISTAS = ["hoje", "aprender", "feynman", "revisoes", "fila", "conversa", "material", "programa", "plano", "learn", "definicoes"];
   var ALIAS = { ia: "aprender" };
   var DA_IA = { aprender: "tutor", feynman: "feynman", conversa: "conversa", material: "material", programa: "programa" }; // vistas desenhadas pelo assistente.js
   function elDe(v) { return DA_IA[v] ? "ia" : v; }
@@ -22,6 +22,7 @@
     material: ["Criar material", "Transforma apontamentos, slides ou testes antigos em guias, cartões, quizzes, mapas e exercícios."],
     programa: ["Temas das cadeiras", "Os temas de cada cadeira pela ordem da matéria, o estado de cada um e o ritmo até ao teste."],
     plano: ["Plano da semana", "Que cadeira estudas em cada dia, quantos exercícios por sessão e as tuas cadeiras."],
+    learn: ["Learn to Learn", "O que os principais investigadores descobriram sobre como se aprende."],
     definicoes: ["Definições", "IA e chaves, sincronização entre aparelhos e cópias de segurança."]
   };
 
@@ -781,7 +782,7 @@
   function mostrarVista() {
     var v = vistaAtual();
     if (ALIAS[location.hash.slice(1)]) history.replaceState(null, "", "#" + v);
-    ["hoje", "fila", "revisoes", "plano", "ia", "definicoes"].forEach(function (n) { $("#v-" + n).hidden = n !== elDe(v); });
+    ["hoje", "fila", "revisoes", "plano", "ia", "learn", "definicoes"].forEach(function (n) { $("#v-" + n).hidden = n !== elDe(v); });
     document.querySelectorAll("nav.menu a").forEach(function (a) {
       if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });

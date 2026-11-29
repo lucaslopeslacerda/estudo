@@ -1,6 +1,6 @@
 /* Funcionamento offline. Rede primeiro (vês sempre a versão mais recente quando há internet);
  * sem internet, usa a última cópia guardada. Ao alterar ficheiros, sobe o número em CACHE. */
-var CACHE = "painel-estudo-v7";
+var CACHE = "painel-estudo-v8";
 var BASE = ["./", "index.html", "css/style.css", "js/store.js", "js/ia.js", "js/sync.js", "js/faster.js", "js/assistente.js", "js/app.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
