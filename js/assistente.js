@@ -19,7 +19,8 @@
     prog: { novos: {}, colar: {}, aEsperar: {}, erro: {} },
     mat: { cad: "", tema: "", tipo: "guia", texto: "", ficheiros: [], aEsperar: false, erro: "", resultado: null, abertoId: null, virados: {}, respostas: {}, verifica: {} },
     tut: { id: null, cad: "", tema: "", texto: "", imagem: null, aEsperar: false, erro: "", verCheat: false,
-      plano: { texto: "", ficheiros: [] }, modo: "exame", quiz: null, semPlano: {}, verPlano: {} }
+      plano: { texto: "", ficheiros: [] }, modo: "exame", quiz: null, semPlano: {}, verPlano: {} },
+    fey: { cad: "", tema: "", conceito: "", modo: "diagnostico", auto: null, ia: "", texto: "", imagem: null, aEsperar: false, erro: "", resultado: null }
   };
 
   function lerConversa() { try { return JSON.parse(localStorage.getItem(CONV_KEY) || "[]") || []; } catch (e) { return []; } }
@@ -55,7 +56,7 @@
 
   /* Redesenha só este separador, mantendo o foco e o cursor (as respostas da IA chegam enquanto se escreve). */
   function redesenhar() {
-    if (!P || ["aprender", "conversa", "material", "programa", "ia"].indexOf(location.hash.slice(1)) < 0) return;
+    if (!P || ["aprender", "conversa", "material", "programa", "feynman", "ia"].indexOf(location.hash.slice(1)) < 0) return;
     var a = document.activeElement, id = a && a.id, s0 = null, s1 = null;
     try { s0 = a.selectionStart; s1 = a.selectionEnd; } catch (e) {}
     desenhar();
@@ -821,6 +822,7 @@
     if (!it.mensagens.length) acoes.append(btn(t.aEsperar ? "…" : "Começar sessão", "primary", function () { enviarTutor("Começa a sessão de hoje.", true); }, { disabled: t.aEsperar || null }));
     acoes.append(btn(t.aEsperar ? "…" : "Mini-teste (6 perguntas)", "", function () { gerarTeste(it); },
       { disabled: t.aEsperar || !ap || null, title: ap ? "Escolha múltipla sobre os conceitos aprendidos" : "Primeiro aprende pelo menos um conceito" }));
+    if (dev.length) acoes.append(btn("Rever «" + dev[0].nome + "» pelo método Feynman", "", function () { abrirFeynman(it.cadeira, it.tema, dev[0].nome); }, { title: "Explicas tu, a IA aponta as falhas" }));
     if (it.diagPendente && it.diagPendente.length) acoes.append(btn("Fazer o diagnóstico", "", function () { t.quiz = { tipo: "diag", perguntas: it.diagPendente, respostas: {} }; redesenhar(); }));
     sessao.append(acoes);
     wrap.append(sessao);
@@ -834,7 +836,8 @@
           guardarTema(it, { conceitos: novaLista });
         } } }, c.feito ? "✓" : "○"),
         h("div", { class: "body" }, h("div", { class: "t" }, (i + 1) + ". " + c.nome),
-          h("div", { class: "hint small" }, estado + (c.feito ? " · " + P.plural(c.nrev || 0, "revisão", "revisões") + (c.falhas ? " · " + P.plural(c.falhas, "falha", "falhas") : "") : ""))));
+          h("div", { class: "hint small" }, estado + (c.feito ? " · " + P.plural(c.nrev || 0, "revisão", "revisões") + (c.falhas ? " · " + P.plural(c.falhas, "falha", "falhas") : "") : ""))),
+        h("div", { class: "acts" }, btn("Explicar", "ghost", function () { abrirFeynman(it.cadeira, it.tema, c.nome); }, { title: "Explicar este conceito pelo método Feynman" })));
     }));
     wrap.append(h("details", { class: "feitos" }, h("summary", null, "Conceitos do tema (" + cs.length + ")"), lista,
       h("div", { class: "row" }, btn("Refazer plano", "ghost", function () {
@@ -984,6 +987,360 @@
   }
 
   /* =====================================================================
+   * EXPLICAR (FEYNMAN): tu explicas, a IA encontra as falhas.
+   * Base: modo coach da skill feynman-technique de guicortei (MIT) — sem jargão, uma falha de cada vez,
+   * sem dar a resposta, mandar à fonte. Melhorias: autoavaliação antes/depois (ilusão de compreensão),
+   * versões da explicação, matéria só para verificar factos (OpenMAIC), analogia e onde quebra,
+   * pergunta de transferência / mini-exercício, explicação-modelo só no fim, erros e revisões no tema.
+   * ===================================================================== */
+  var FALHAS = {
+    vago: "Vago", jargao: "Palavra técnica a tapar a explicação", sem_mecanismo: "Falta o mecanismo (o porquê)",
+    causa_invertida: "Causa e efeito trocados", erro: "Errado", falta_parte: "Falta uma parte"
+  };
+  var MAX_RONDAS = 5;
+  function ap(el) { for (var i = 1; i < arguments.length; i++) { var x = arguments[i]; if (x != null && x !== false) el.append(x); } return el; }
+
+  function garantirTema(cid, tema) {
+    var ex = tutorDe(cid, tema);
+    if (!ex) { ex = { id: P.uid(), cadeira: cid, tema: tema, mensagens: [], sessoes: [], cheatsheet: "", nivel: 0, criado: P.hoje(), modo: "exame", meta: 75, conceitos: [], erros: [], testes: [] }; P.Store.por("tutor", ex); }
+    return ex;
+  }
+  function abrirFeynman(cid, tema, conceito) {
+    var f = S.fey; f.cad = cid; f.tema = tema; f.conceito = conceito || ""; f.erro = ""; f.texto = ""; f.imagem = null;
+    if (location.hash !== "#feynman") location.hash = "#feynman"; else redesenhar();
+    window.scrollTo(0, 0);
+  }
+  function sessaoAtual() {
+    var f = S.fey, it = f.cad && f.tema ? tutorDe(f.cad, f.tema) : null;
+    return it && it.feyAtual ? { it: it, s: it.feyAtual } : null;
+  }
+  function guardarSessao(it, s) { P.Store.alterar("tutor", it.id, { feyAtual: s }); }
+
+  function sistemaFeynman(it, s) {
+    return sistemaBase(it) + "\n\nÉS UM COACH DO MÉTODO FEYNMAN. O aluno vai explicar «" + s.conceito + "» (tema «" + it.tema + "») como se ensinasse um colega do 1.º ano que faltou à aula.\n" +
+      "REGRAS (cumpre sempre, mesmo que ele peça o contrário):\n" +
+      "1. NÃO expliques o conceito por ele. Quem explica é ele.\n" +
+      "2. Procura estes sinais na explicação dele: (vago) frases que não dizem o que acontece; (jargao) uma palavra técnica usada como ponto final, sem dizer o que faz; (sem_mecanismo) um passo afirmado sem o porquê; (causa_invertida) causa e efeito trocados; (erro) algo falso; (falta_parte) falta uma peça essencial.\n" +
+      "3. Aponta EXATAMENTE UMA falha de cada vez — a mais importante —, citando as palavras dele, e faz UMA pergunta que o obrigue a pensar nessa falha, SEM dar a resposta. Ex.: «Disseste que o shunt \"desvia\" a corrente. Porque é que a maior parte da corrente vai pelo shunt e não pelo galvanómetro?»\n" +
+      "4. Teste de Feynman: sem usar a palavra técnica que acabou de aprender, consegue dizê-lo por palavras dele? Se usar um termo, tem de dizer o que ele faz.\n" +
+      "5. A matéria do aluno (abaixo, se existir) serve para VERIFICAR factos e para lhe dizeres ONDE ir ver (fonte e página), nunca para lhe dares a explicação.\n" +
+      "6. Simplificar não é falsificar: se ele disser algo errado de forma simples, é falha (erro).\n" +
+      "7. Considera a explicação pronta quando um colega do 1.º ano conseguiria perceber o mecanismo e aplicá-lo num exercício. Não exijas perfeição de manual.\n" +
+      "8. Português de Portugal, curto e direto, tom de colega exigente.";
+  }
+  function historicoRondas(s) {
+    return (s.rondas || []).map(function (r, i) {
+      return "VERSÃO " + (i + 1) + " DO ALUNO:\n" + r.texto + (r.r ? "\nFALHA APONTADA: " + (r.r.tipo || "") + " — " + (r.r.pergunta || "") : "");
+    }).join("\n\n");
+  }
+  async function pedirFey(it, s, prompt, img, maxT) {
+    var cont = img ? [{ tipo: "texto", texto: prompt }, img] : prompt;
+    return IA.pedirJson({ fornecedor: iaDe(it), sistema: sistemaFeynman(it, s), mensagens: [{ role: "user", conteudo: cont }], maxTokens: maxT || 1500 });
+  }
+
+  async function comecarFeynman() {
+    var f = S.fey;
+    if (!f.cad || !f.tema.trim() || !f.conceito.trim()) { f.erro = "Escolhe a cadeira, o tema e o conceito que vais explicar."; redesenhar(); return; }
+    if (f.auto == null) { f.erro = "Antes de começar, diz quanto achas que percebes (0 a 5)."; redesenhar(); return; }
+    var it = garantirTema(f.cad, f.tema.trim());
+    if (f.ia) P.Store.alterar("tutor", it.id, { ia: f.ia });
+    var s = { id: P.uid(), d: P.hoje(), conceito: f.conceito.trim(), modo: f.modo, auto: f.auto, fase: "explicar", rondas: [], analogia: null, transfer: null };
+    guardarSessao(it, s); f.erro = ""; f.texto = ""; redesenhar(); window.scrollTo(0, 0);
+  }
+
+  async function enviarExplicacao(pistaMaior) {
+    var f = S.fey, cur = sessaoAtual(); if (!cur || f.aEsperar) return;
+    var it = cur.it, s = cur.s, texto = (f.texto || "").trim(), img = f.imagem;
+    if (!pistaMaior && texto.length < 15 && !img) { f.erro = "Escreve (ou dita) a tua explicação — pelo menos umas frases."; redesenhar(); return; }
+    if (!iaDe(it) && !IA.pronto()) { f.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    f.aEsperar = true; f.erro = ""; redesenhar();
+    var n = s.rondas.length;
+    var prompt = (n ? "Explicações anteriores e falhas já apontadas:\n" + historicoRondas(s) + "\n\n" : "") +
+      (pistaMaior ? "O aluno ENCALHOU na última falha apontada e pede uma pista maior. Dá-lhe uma pista mais concreta (uma ideia, uma imagem ou o primeiro passo do raciocínio), mas NÃO a explicação completa; depois pede-lhe que volte a explicar só essa parte.\n" :
+        "VERSÃO " + (n + 1) + " DO ALUNO:\n" + (texto || "(enviou só um esquema em foto)") + (img ? "\n(Em anexo, um esquema desenhado por ele.)" : "") + "\n\n") +
+      "Avalia a versão mais recente. Responde só com JSON: {\"veredito\": \"falha\" ou \"pronto\", \"tipo\": \"vago|jargao|sem_mecanismo|causa_invertida|erro|falta_parte\" (só se falha), \"citacao\": \"as palavras EXATAS dele onde está a falha (curto)\", \"pergunta\": \"UMA pergunta que o faça pensar nessa falha, sem dar a resposta\" (ou, se pronto, um elogio concreto e curto), \"fonte\": \"onde ir ver na matéria do aluno (fonte e página) ou null\", \"forte\": \"uma coisa que ele explicou bem, numa frase\", \"notas\": {\"precisao\": 0-5, \"clareza\": 0-5, \"mecanismo\": 0-5, \"exemplos\": 0-5}}";
+    try {
+      var r = await pedirFey(it, s, prompt, pistaMaior ? null : img);
+      var atual = (P.Store.item("tutor", it.id) || it).feyAtual || s;
+      var nova = Object.assign({}, atual);
+      if (pistaMaior) {
+        nova.rondas = atual.rondas.slice();
+        var ult = Object.assign({}, nova.rondas[nova.rondas.length - 1]);
+        ult.pista = r.pergunta || r.pista || ""; nova.rondas[nova.rondas.length - 1] = ult;
+      } else {
+        nova.rondas = atual.rondas.concat([{ texto: texto, img: img ? img.nome : null, r: limparAvaliacao(r) }]);
+        f.texto = ""; f.imagem = null;
+        if (r.veredito === "pronto") nova.fase = "analogia";
+      }
+      guardarSessao(it, nova);
+    } catch (e) { f.erro = e.message; }
+    f.aEsperar = false; redesenhar();
+  }
+  function limparAvaliacao(r) {
+    var n = r && r.notas || {};
+    function v(x) { x = Number(x); return isFinite(x) ? Math.max(0, Math.min(5, Math.round(x * 2) / 2)) : 0; }
+    return { veredito: r.veredito === "pronto" ? "pronto" : "falha", tipo: FALHAS[r.tipo] ? r.tipo : (r.veredito === "pronto" ? "" : "vago"),
+      citacao: String(r.citacao || ""), pergunta: String(r.pergunta || ""), fonte: r.fonte && r.fonte !== "null" ? String(r.fonte) : "",
+      forte: String(r.forte || ""), notas: { precisao: v(n.precisao), clareza: v(n.clareza), mecanismo: v(n.mecanismo), exemplos: v(n.exemplos) } };
+  }
+  function mediaNotas(r) { if (!r || !r.notas) return 0; var n = r.notas; return Math.round((n.precisao + n.clareza + n.mecanismo + n.exemplos) / 4 * 10) / 10; }
+
+  async function enviarAnalogia(saltar) {
+    var f = S.fey, cur = sessaoAtual(); if (!cur || f.aEsperar) return;
+    var it = cur.it, s = Object.assign({}, cur.s);
+    if (saltar) { s.analogia = { saltada: true }; s.fase = "transferir"; guardarSessao(it, s); return gerarTransfer(); }
+    var texto = (f.texto || "").trim(); if (texto.length < 10) { f.erro = "Escreve a tua analogia e onde achas que ela deixa de funcionar."; redesenhar(); return; }
+    f.aEsperar = true; f.erro = ""; redesenhar();
+    try {
+      var r = await pedirFey(it, s, "Explicação final do aluno:\n" + (s.rondas[s.rondas.length - 1] || {}).texto + "\n\nANALOGIA DO ALUNO (e onde ele acha que quebra):\n" + texto +
+        "\n\nAvalia a analogia. Responde só com JSON: {\"funciona\": \"o que a analogia mostra bem, numa frase\", \"quebra\": \"onde ela deixa de funcionar e porquê — o ponto exato em que levaria a um erro num exercício\", \"acertou_onde_quebra\": true/false, \"melhor\": \"uma sugestão curta para a tornar mais fiel, ou null\"}");
+      s.analogia = { texto: texto, r: r }; f.texto = ""; guardarSessao(it, s);
+    } catch (e) { f.erro = e.message; }
+    f.aEsperar = false; redesenhar();
+  }
+  async function gerarTransfer() {
+    var f = S.fey, cur = sessaoAtual(); if (!cur) return;
+    var it = cur.it, s = Object.assign({}, cur.s, { fase: "transferir" });
+    f.aEsperar = true; f.erro = ""; guardarSessao(it, s); redesenhar();
+    try {
+      var r = await pedirFey(it, s, "Agora quero ver se ele consegue APLICAR «" + s.conceito + "» numa situação nova. Cria UM mini-exercício do tipo dos testes do ISEP (com valores, resolúvel em 5-10 minutos em papel) ou uma pergunta de transferência (\"e se…?\") que só se resolve percebendo o mecanismo. Usa a matéria do aluno se existir, mas com valores novos. Não dês a solução. Responde só com JSON: {\"pergunta\": \"…\"}");
+      s.transfer = { pergunta: String(r.pergunta || "") }; guardarSessao(it, s);
+    } catch (e) { f.erro = e.message; }
+    f.aEsperar = false; redesenhar();
+  }
+  async function enviarTransfer() {
+    var f = S.fey, cur = sessaoAtual(); if (!cur || f.aEsperar) return;
+    var it = cur.it, s = Object.assign({}, cur.s), texto = (f.texto || "").trim(), img = f.imagem;
+    if (texto.length < 3 && !img) { f.erro = "Escreve a resposta ou anexa a foto da resolução."; redesenhar(); return; }
+    f.aEsperar = true; f.erro = ""; redesenhar();
+    try {
+      var r = await pedirFey(it, s, "MINI-EXERCÍCIO: " + s.transfer.pergunta + "\n\nRESPOSTA DO ALUNO:\n" + (texto || "(ver foto)") +
+        "\n\nCorrige. Responde só com JSON: {\"resultado\": \"certo|parcial|errado\", \"comentario\": \"o que está certo e, se errou, onde exatamente (uma ou duas frases)\", \"solucao\": \"a resolução resumida em passos\"}", img, 2000);
+      s.transfer = Object.assign({}, s.transfer, { resposta: texto, img: img ? img.nome : null, r: { resultado: ["certo", "parcial", "errado"].indexOf(r.resultado) >= 0 ? r.resultado : "parcial", comentario: String(r.comentario || ""), solucao: String(r.solucao || "") } });
+      f.texto = ""; f.imagem = null; guardarSessao(it, s);
+    } catch (e) { f.erro = e.message; }
+    f.aEsperar = false; redesenhar();
+  }
+  async function terminarFeynman() {
+    var f = S.fey, cur = sessaoAtual(); if (!cur || f.aEsperar) return;
+    var it = cur.it, s = cur.s;
+    if (!s.rondas.length) { P.Store.alterar("tutor", it.id, { feyAtual: null }); redesenhar(); return; }
+    f.aEsperar = true; f.erro = ""; redesenhar();
+    var fim = { modelo: "", lacunas: [] };
+    try {
+      var r = await pedirFey(it, s, historicoRondas(s) + "\n\nA sessão terminou. Agora sim, mostra-lhe como explicarias «" + s.conceito + "» a um colega (máx. 150 palavras, com o mecanismo e um exemplo; LaTeX entre $…$), para ele comparar com a dele. E lista as lacunas reais que ele teve. Responde só com JSON: {\"modelo\": \"…\", \"lacunas\": [{\"pergunta\": \"a falha, em forma de pergunta\", \"tua\": \"o que ele disse\", \"certa\": \"o certo, numa frase\", \"porque\": \"porque é que isto importa num exercício\"}] (máx. 4)}", null, 2500);
+      fim.modelo = String(r.modelo || ""); fim.lacunas = Array.isArray(r.lacunas) ? r.lacunas.slice(0, 4) : [];
+    } catch (e) { f.erro = "Não deu para gerar a explicação-modelo (" + e.message + "). O resto foi guardado."; }
+    var ultima = s.rondas[s.rondas.length - 1], nota = mediaNotas(ultima.r), pronto = ultima.r && ultima.r.veredito === "pronto";
+    var tr = s.transfer && s.transfer.r ? s.transfer.r.resultado : null;
+    var reg = { id: s.id, d: s.d, conceito: s.conceito, modo: s.modo, auto: s.auto, nota: nota, rondas: s.rondas.length, pronto: pronto, transfer: tr,
+      versoes: [s.rondas[0].texto, ultima.texto].filter(function (x, i, a) { return i === 0 || x !== a[0]; }), notasVersoes: s.rondas.map(function (r) { return mediaNotas(r.r); }),
+      falhas: s.rondas.filter(function (r) { return r.r && r.r.veredito === "falha"; }).map(function (r) { return { tipo: r.r.tipo, citacao: r.r.citacao, pergunta: r.r.pergunta }; }),
+      analogia: s.analogia && !s.analogia.saltada ? { texto: s.analogia.texto, quebra: s.analogia.r && s.analogia.r.quebra } : null, modelo: fim.modelo };
+    var patch = { feyAtual: null, feynman: [reg].concat(it.feynman || []).slice(0, 30) };
+    // caderno de erros do tema
+    var novosErros = fim.lacunas.map(function (l) { return { conceito: s.conceito, pergunta: "[Feynman] " + (l.pergunta || ""), tua: l.tua || "", certa: l.certa || "", porque: l.porque || "" }; });
+    if (novosErros.length) patch.erros = novosErros.map(function (e) { return Object.assign({ d: P.hoje() }, e); }).concat(it.erros || []).slice(0, 40);
+    // revisão espaçada do conceito, se for do plano do tema
+    var cs = (it.conceitos || []).map(function (c) { return Object.assign({}, c); }), i = F.achar(cs, s.conceito);
+    if (i >= 0) {
+      var bem = pronto && s.rondas.length <= 3 && tr !== "errado";
+      cs[i] = cs[i].feito ? F.rever(cs[i], bem, P.hoje()) : (bem ? F.aprender(cs[i], P.hoje()) : cs[i]);
+      patch.conceitos = cs;
+    }
+    guardarTema(it, patch);
+    f.resultado = { itId: it.id, reg: reg, lacunas: fim.lacunas, conceitoPlano: i >= 0 };
+    f.aEsperar = false; redesenhar(); window.scrollTo(0, 0);
+  }
+
+  /* ---------- vistas ---------- */
+  function vistaFeynman(box) {
+    var f = S.fey;
+    if (f.resultado) { vistaFeyResultado(box); return; }
+    var cur = sessaoAtual();
+    if (cur) { vistaFeySessao(box, cur.it, cur.s); return; }
+    vistaFeyInicio(box);
+  }
+
+  function vistaFeyInicio(box) {
+    var f = S.fey;
+    ap(box, h("p", { class: "hint lead" }, "Tu explicas, a IA procura as falhas. Explica o conceito a um colega que faltou à aula, sem jargão. A IA aponta ",
+      h("b", null, "uma falha de cada vez"), ", sem te dar a resposta, até a explicação ficar clara. No fim: uma analogia, um mini-exercício e a comparação com uma explicação-modelo."));
+    // em curso noutros temas
+    var emCurso = P.Store.lista("tutor").filter(function (x) { return x.feyAtual; });
+    if (emCurso.length) ap(box, h("section", null, h("h2", null, "Explicações a meio"), h("div", { class: "list" }, emCurso.map(function (x) {
+      return h("div", { class: "item" }, P.chip(x.cadeira), h("div", { class: "body" }, h("div", { class: "t" }, x.feyAtual.conceito), h("div", { class: "hint small" }, x.tema + " · versão " + (x.feyAtual.rondas.length + 1))),
+        h("div", { class: "acts" }, btn("Continuar", "", function () { f.cad = x.cadeira; f.tema = x.tema; redesenhar(); })));
+    }))));
+    var it = f.cad && f.tema ? tutorDe(f.cad, f.tema) : null, cs = it && it.conceitos || [];
+    var tema = h("input", { type: "text", id: "fey-tema", list: "fey-temas", value: f.tema, placeholder: "Ex.: Dimensionamento de amperímetros", autocomplete: "off", on: { input: function (e) { f.tema = e.target.value; }, change: function () { redesenhar(); } } });
+    var conc = h("input", { type: "text", id: "fey-conc", list: "fey-concs", value: f.conceito, placeholder: "Ex.: Porque é que o shunt vai em paralelo", autocomplete: "off", on: { input: function (e) { f.conceito = e.target.value; } } });
+    var dlC = h("datalist", { id: "fey-concs" }, cs.map(function (c) { return h("option", { value: c.nome }); }));
+    var card = h("div", { class: "card" },
+      h("div", { class: "fields" },
+        h("div", { class: "field narrow-2" }, h("label", { class: "label", for: "fey-cad" }, "Cadeira"), selCadeira("fey-cad", f.cad, function (v) { f.cad = v; redesenhar(); })),
+        campo("fey-tema", "Tema", tema), datalistTemas("fey-temas", f.cad)),
+      h("div", { class: "field" }, h("label", { class: "label", for: "fey-conc" }, "O que vais explicar (um conceito, não o tema todo)"), conc), dlC);
+    if (cs.length) ap(card, h("div", { class: "row" }, cs.map(function (c) {
+      return btn(c.nome, "toggle small", function () { f.conceito = c.nome; redesenhar(); }, { "aria-pressed": f.conceito === c.nome ? "true" : "false" });
+    })));
+    ap(card, h("h3", null, "Antes de começar: quanto achas que percebes isto?"),
+      h("div", { class: "row" }, [0, 1, 2, 3, 4, 5].map(function (n) {
+        return btn(String(n), "toggle", function () { f.auto = n; redesenhar(); }, { "aria-pressed": f.auto === n ? "true" : "false", "aria-label": n + " em 5" });
+      }), h("span", { class: "hint small" }, "0 = nada · 5 = sei explicar a qualquer pessoa")),
+      h("p", { class: "hint small" }, "No fim comparamos com o resultado. Quase toda a gente se dá nota mais alta antes de explicar — é isso que o método apanha."));
+    ap(card, h("h3", null, "Quando"),
+      h("div", { class: "row" },
+        btn("Estou a aprender (procurar falhas)", "toggle", function () { f.modo = "diagnostico"; redesenhar(); }, { "aria-pressed": f.modo === "diagnostico" ? "true" : "false" }),
+        btn("Já estudei (confirmar)", "toggle", function () { f.modo = "consolidar"; redesenhar(); }, { "aria-pressed": f.modo === "consolidar" ? "true" : "false" })));
+    if (!f.ia) f.ia = iaDe(it) || IA.comChave()[0] || "";
+    ap(card, h("h3", null, "Quem avalia"), seletorIA(f.ia, function (v) { f.ia = v; redesenhar(); }));
+    ap(card, h("p", { class: "hint small" }, it && it.fonte && it.fonte.texto ? "A IA vai verificar os factos com a matéria deste tema (" + (it.fonte.caderno ? "caderno «" + it.fonte.caderno + "»" : "colada por ti") + ") e dizer-te onde ir ver." :
+      "Este tema ainda não tem matéria da sebenta: a IA verifica com o que sabe. Para usar a tua sebenta, junta-a em Aprender um tema."));
+    ap(card, h("div", { class: "row" }, btn("Começar a explicar", "primary", comecarFeynman)), erroBox(f.erro));
+    ap(box, card);
+    // histórico
+    var hist = [];
+    P.Store.lista("tutor").forEach(function (x) { (x.feynman || []).forEach(function (r) { hist.push({ it: x, r: r }); }); });
+    hist.sort(function (a, b) { return a.r.d < b.r.d ? 1 : -1; });
+    if (hist.length) ap(box, h("section", null, h("h2", null, "Explicações anteriores"), h("div", { class: "list" }, hist.slice(0, 15).map(function (x) {
+      var r = x.r;
+      return h("details", { class: "item fey-hist" }, h("summary", null, P.chip(x.it.cadeira), " ", h("b", null, r.conceito), h("span", { class: "hint small" }, " · " + P.curta(r.d) + " · antes " + r.auto + "/5 → " + r.nota + "/5 · " + P.plural(r.rondas, "versão", "versões") + (r.transfer ? " · exercício " + r.transfer : ""))),
+        h("div", { class: "stack-s" }, h("div", { class: "label" }, "A tua explicação final"), h("p", null, r.versoes[r.versoes.length - 1]),
+          r.modelo ? h("div", null, h("div", { class: "label" }, "Explicação-modelo"), md(r.modelo)) : null,
+          h("div", { class: "row" }, btn("Explicar outra vez", "", function () { abrirFeynman(x.it.cadeira, x.it.tema, r.conceito); }))));
+    }))));
+  }
+
+  function barraNotas(r) {
+    if (!r || !r.notas) return null;
+    var n = r.notas;
+    return h("div", { class: "fey-notas" }, [["precisao", "Precisão"], ["clareza", "Clareza"], ["mecanismo", "Mecanismo"], ["exemplos", "Exemplos"]].map(function (k) {
+      return h("div", { class: "fey-nota" }, h("span", { class: "small" }, k[1]), h("div", { class: "progress" }, h("div", { style: "width:" + (n[k[0]] / 5 * 100) + "%" })), h("span", { class: "mono small" }, String(n[k[0]])));
+    }));
+  }
+  function entradaTexto(id, rows, placeholder, comFoto) {
+    var f = S.fey;
+    var ta = h("textarea", { id: id, rows: String(rows), placeholder: placeholder, on: { input: function (e) { f.texto = e.target.value; } } });
+    ta.value = f.texto || "";
+    var linha = h("div", { class: "row" });
+    if (comFoto) {
+      var fi = h("input", { type: "file", id: id + "-foto", accept: "image/*", class: "sr", on: { change: async function (e) {
+        var fl = e.target.files && e.target.files[0]; e.target.value = ""; if (!fl) return;
+        try { f.imagem = await IA.lerFicheiro(fl); } catch (er) { f.erro = er.message; } redesenhar();
+      } } });
+      ap(linha, h("label", { class: "button-like", for: id + "-foto" }, f.imagem ? "Foto: " + f.imagem.nome : "Anexar esquema ou foto"), fi,
+        f.imagem ? btn("Tirar foto", "ghost", function () { f.imagem = null; redesenhar(); }) : null);
+    }
+    return { ta: ta, linha: linha };
+  }
+
+  function vistaFeySessao(box, it, s) {
+    var f = S.fey;
+    var fases = [["explicar", "Explicar"], ["analogia", "Analogia"], ["transferir", "Aplicar"], ["fim", "Comparar"]];
+    var idx = fases.map(function (x) { return x[0]; }).indexOf(s.fase);
+    ap(box, h("div", { class: "row" }, P.chip(it.cadeira), h("b", null, s.conceito), h("span", { class: "spacer" }),
+      h("ol", { class: "fey-fases" }, fases.map(function (x, i) { return h("li", { class: i < idx ? "feito" : i === idx ? "agora" : "" }, x[1]); }))));
+
+    // versões e falhas
+    s.rondas.forEach(function (r, i) {
+      var a = r.r || {};
+      var c = h("div", { class: "card fey-ronda" + (a.veredito === "pronto" ? " pronto" : "") },
+        h("div", { class: "row" }, h("span", { class: "label" }, "Versão " + (i + 1)), h("span", { class: "spacer" }), h("span", { class: "mono small" }, mediaNotas(a) + "/5")),
+        h("p", { class: "fey-texto" }, r.texto || "(esquema em foto)"));
+      if (a.veredito === "falha") ap(c, h("div", { class: "fey-falha" },
+        h("div", { class: "small" }, h("b", null, FALHAS[a.tipo] || "Falha"), a.citacao ? " — disseste: «" + a.citacao + "»" : ""),
+        h("p", { class: "t" }, a.pergunta),
+        a.fonte ? h("div", { class: "hint small" }, "Onde ver: " + a.fonte) : null,
+        r.pista ? h("div", { class: "fey-pista" }, h("b", null, "Pista: "), r.pista) : null));
+      else if (a.veredito === "pronto") ap(c, h("div", { class: "fey-ok" }, h("b", null, "Clara. "), a.pergunta));
+      if (a.forte) ap(c, h("div", { class: "hint small" }, "Bem: " + a.forte));
+      ap(c, barraNotas(a));
+      ap(box, c);
+    });
+
+    if (s.fase === "explicar") {
+      var n = s.rondas.length, inp = entradaTexto("fey-txt", n ? 5 : 8,
+        n ? "Volta a explicar — tudo, ou só a parte da falha apontada" : "Explica «" + s.conceito + "» a um colega que faltou à aula. Sem jargão: se usares um termo técnico, diz o que ele faz. (No iPad podes ditar com o microfone do teclado.)", true);
+      var card = h("div", { class: "card" }, h("h2", null, n ? "Versão " + (n + 1) : "A tua explicação"),
+        n ? null : h("p", { class: "hint" }, "Não abras os apontamentos. Explica como funciona e porquê — não só o nome das coisas. Podes juntar um esquema desenhado."),
+        inp.ta, inp.linha,
+        h("div", { class: "row" }, btn(f.aEsperar ? "A ler…" : "Enviar explicação", "primary", function () { enviarExplicacao(false); }, { disabled: f.aEsperar || null }),
+          n && !s.rondas[n - 1].pista && s.rondas[n - 1].r && s.rondas[n - 1].r.veredito === "falha" ? btn("Encalhei: pista maior", "", function () { enviarExplicacao(true); }, { disabled: f.aEsperar || null }) : null,
+          h("span", { class: "spacer" }),
+          n >= MAX_RONDAS ? btn("Seguir em frente", "ghost", function () { guardarSessao(it, Object.assign({}, s, { fase: "analogia" })); }) : null,
+          btn("Terminar", "ghost", terminarFeynman, { disabled: f.aEsperar || null, title: "Acaba já e mostra a explicação-modelo" })),
+        erroBox(f.erro));
+      ap(box, card);
+    } else if (s.fase === "analogia") {
+      if (s.analogia && s.analogia.r) {
+        var ar = s.analogia.r;
+        ap(box, h("div", { class: "card" }, h("h2", null, "Analogia"), h("p", { class: "fey-texto" }, s.analogia.texto),
+          h("p", null, h("b", null, "Funciona: "), ar.funciona || ""), h("p", null, h("b", null, "Quebra: "), ar.quebra || ""),
+          h("p", { class: "hint small" }, ar.acertou_onde_quebra ? "Acertaste onde ela quebra." : "Não viste onde ela quebra — é aí que a analogia te levaria a errar num exercício."),
+          ar.melhor ? h("p", { class: "hint small" }, "Para melhorar: " + ar.melhor) : null,
+          h("div", { class: "row" }, btn(f.aEsperar ? "…" : "Seguir para o mini-exercício", "primary", gerarTransfer, { disabled: f.aEsperar || null }))));
+      } else {
+        var inpA = entradaTexto("fey-ana", 4, "Ex.: «O shunt é como um desvio largo ao lado de uma rua estreita: quase todo o trânsito vai pelo desvio…». E onde é que esta comparação deixa de ser verdade?", false);
+        ap(box, h("div", { class: "card" }, h("h2", null, "Uma analogia (e onde ela quebra)"),
+          h("p", { class: "hint" }, "Compara com algo do dia a dia. Depois diz onde a comparação deixa de funcionar — toda a analogia quebra algures, e saber onde evita erros nos exercícios."),
+          inpA.ta,
+          h("div", { class: "row" }, btn(f.aEsperar ? "A ler…" : "Enviar analogia", "primary", function () { enviarAnalogia(false); }, { disabled: f.aEsperar || null }),
+            h("span", { class: "spacer" }), btn("Saltar", "ghost", function () { enviarAnalogia(true); }, { disabled: f.aEsperar || null })),
+          erroBox(f.erro)));
+      }
+    } else if (s.fase === "transferir") {
+      if (!s.transfer || !s.transfer.pergunta) {
+        ap(box, h("div", { class: "card" }, h("p", null, f.aEsperar ? "A preparar o mini-exercício…" : "Falta o mini-exercício."),
+          f.aEsperar ? null : btn("Gerar mini-exercício", "primary", gerarTransfer), erroBox(f.erro)));
+      } else {
+        var tcard = h("div", { class: "card material" }, h("h2", null, "Aplicar: mini-exercício"), md(s.transfer.pergunta));
+        if (s.transfer.r) {
+          var tr = s.transfer.r;
+          ap(tcard, h("p", { class: "fey-texto" }, s.transfer.resposta || "(foto)"),
+            h("div", { class: tr.resultado === "certo" ? "fey-ok" : "fey-falha" }, h("b", null, tr.resultado === "certo" ? "Certo. " : tr.resultado === "parcial" ? "Em parte. " : "Não. "), tr.comentario),
+            h("details", null, h("summary", null, "Ver a resolução"), md(tr.solucao)),
+            h("div", { class: "row" }, btn(f.aEsperar ? "…" : "Terminar e comparar", "primary", terminarFeynman, { disabled: f.aEsperar || null })));
+        } else {
+          var inpT = entradaTexto("fey-tr", 4, "A tua resolução (ou anexa a foto do papel)", true);
+          ap(tcard, inpT.ta, inpT.linha, h("div", { class: "row" }, btn(f.aEsperar ? "A corrigir…" : "Enviar resolução", "primary", enviarTransfer, { disabled: f.aEsperar || null }),
+            h("span", { class: "spacer" }), btn("Terminar sem exercício", "ghost", terminarFeynman, { disabled: f.aEsperar || null })));
+        }
+        ap(tcard, erroBox(f.erro));
+        ap(box, tcard);
+        setTimeout(function () { IA.matematica(tcard); }, 0);
+      }
+    }
+    if (s.fase !== "explicar") ap(box, h("div", { class: "row" }, h("span", { class: "spacer" }), btn("Abandonar esta explicação", "ghost", function () {
+      P.acao("Explicação abandonada.", function () { P.Store.alterar("tutor", it.id, { feyAtual: null }); });
+    })));
+    else if (!s.rondas.length) ap(box, h("div", { class: "row" }, h("span", { class: "spacer" }), btn("Cancelar", "ghost", function () { P.Store.alterar("tutor", it.id, { feyAtual: null }); })));
+  }
+
+  function vistaFeyResultado(box) {
+    var f = S.fey, res = f.resultado, r = res.reg, it = P.Store.item("tutor", res.itId);
+    var dif = Math.round((r.auto - r.nota) * 10) / 10;
+    var calib = dif >= 1.5 ? "Antes deste-te " + r.auto + "/5 e a explicação valeu " + r.nota + "/5. É a ilusão de compreensão: achavas que percebias mais do que conseguias explicar. É exatamente o que este método serve para apanhar."
+      : dif <= -1.5 ? "Deste-te " + r.auto + "/5 e explicaste a " + r.nota + "/5: percebes mais do que pensavas."
+      : "Antes deste-te " + r.auto + "/5 e explicaste a " + r.nota + "/5: boa noção do que sabes.";
+    var card = h("div", { class: "card" }, h("h2", null, "«" + r.conceito + "»"),
+      h("div", { class: "row" }, h("span", { class: "label" }, "Antes"), h("span", { class: "mono" }, r.auto + "/5"), h("span", { class: "label" }, "Explicação final"), h("span", { class: "mono" }, r.nota + "/5"),
+        h("span", { class: "label" }, "Versões"), h("span", { class: "mono" }, r.notasVersoes.join(" → ")), r.transfer ? h("span", { class: "label" }, "Exercício: " + r.transfer) : null),
+      h("p", null, calib));
+    if (r.versoes.length > 1) ap(card, h("div", { class: "fey-comp" },
+      h("div", null, h("div", { class: "label" }, "Versão 1"), h("p", { class: "fey-texto" }, r.versoes[0])),
+      h("div", null, h("div", { class: "label" }, "Versão final"), h("p", { class: "fey-texto" }, r.versoes[1]))));
+    if (r.modelo) ap(card, h("div", { class: "label" }, "Como eu explicaria (compara com a tua)"), md(r.modelo));
+    if (res.lacunas && res.lacunas.length) ap(card, h("div", { class: "label" }, "Foi para o caderno de erros do tema"),
+      h("ul", null, res.lacunas.map(function (l) { return h("li", null, l.pergunta, l.certa ? h("span", { class: "hint small" }, " → " + l.certa) : null); })));
+    ap(card, h("p", { class: "hint small" }, res.conceitoPlano ? "O conceito está no plano do tema: a próxima revisão foi agendada conforme o resultado." : "Este conceito não está no plano do tema, por isso não foi agendada revisão. Em Aprender um tema podes criar o plano."));
+    ap(card, h("div", { class: "row" }, btn("Explicar outro conceito", "primary", function () { f.resultado = null; f.conceito = ""; f.auto = null; redesenhar(); }),
+      it ? btn("Abrir o tema", "", function () { f.resultado = null; abrirTutor(it.cadeira, it.tema); }) : null), erroBox(f.erro));
+    ap(box, card);
+    setTimeout(function () { IA.matematica(card); }, 0);
+  }
+
+  /* =====================================================================
    * Separador
    * ===================================================================== */
   function desenhar() {
@@ -995,11 +1352,13 @@
     if (S.sub === "conversa") vistaConversa(corpo);
     if (S.sub === "material") vistaMaterial(corpo);
     if (S.sub === "tutor") vistaTutor(corpo);
+    if (S.sub === "feynman") vistaFeynman(corpo);
     box.append(corpo);
   }
 
   window.Assistente = {
     render: function (api, sub) { P = api; if (sub) S.sub = sub; desenhar(); },
-    abrirTutor: function (cid, tema, api) { if (!P) P = api; abrirTutor(cid, tema); }
+    abrirTutor: function (cid, tema, api) { if (!P) P = api; abrirTutor(cid, tema); },
+    abrirFeynman: function (cid, tema, conceito, api) { if (!P) P = api; abrirFeynman(cid, tema, conceito); }
   };
 })();

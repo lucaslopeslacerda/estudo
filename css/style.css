@@ -293,3 +293,20 @@ select.inline { width: auto; min-width: 0; min-height: 30px; padding: 2px 8px; f
   #mb-title { font-weight: 600; color: var(--muted); font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+
+/* ---------- Explicar (Feynman) ---------- */
+.fey-fases { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: .78rem; }
+.fey-fases li { padding: 3px 9px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); }
+.fey-fases li.agora { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.fey-fases li.feito { color: var(--ok, #2e7d4f); }
+.fey-texto { white-space: pre-wrap; background: var(--paper); border-left: 3px solid var(--line); padding: 8px 12px; border-radius: 6px; margin: 6px 0; }
+.fey-falha { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 12px; border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+.fey-ok { border-left: 3px solid var(--ok, #2e7d4f); background: var(--ok-soft, #e6f4ec); padding: 10px 12px; border-radius: 6px; }
+.fey-pista { margin-top: 4px; font-size: .92rem; }
+.fey-ronda.pronto { border-color: var(--ok, #2e7d4f); }
+.fey-notas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin-top: 6px; }
+.fey-nota { display: grid; grid-template-columns: 78px 1fr 24px; align-items: center; gap: 6px; }
+.fey-comp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .fey-comp { grid-template-columns: 1fr; } .fey-fases { display: none; } }
+.fey-hist summary { cursor: pointer; list-style: none; }
+button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .85rem; }

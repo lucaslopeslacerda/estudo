@@ -8,13 +8,14 @@
   var ESCADA = [2, 7, 21, 45, 90, 180]; // dias até à próxima revisão, por nível
   var FALHOU_DIAS = 2;
   var CORES = ["c1", "c2", "c3", "c4", "c5", "c6"];
-  var VISTAS = ["hoje", "aprender", "revisoes", "fila", "conversa", "material", "programa", "plano", "definicoes"];
+  var VISTAS = ["hoje", "aprender", "feynman", "revisoes", "fila", "conversa", "material", "programa", "plano", "definicoes"];
   var ALIAS = { ia: "aprender" };
-  var DA_IA = { aprender: "tutor", conversa: "conversa", material: "material", programa: "programa" }; // vistas desenhadas pelo assistente.js
+  var DA_IA = { aprender: "tutor", feynman: "feynman", conversa: "conversa", material: "material", programa: "programa" }; // vistas desenhadas pelo assistente.js
   function elDe(v) { return DA_IA[v] ? "ia" : v; }
   var PAGINAS = {
     hoje: ["Hoje", ""],
     aprender: ["Aprender um tema", "Estudar um tema com plano, diagnóstico e tutor, usando a matéria do teu Gemini Notebook."],
+    feynman: ["Explicar (método Feynman)", "Explica um conceito por palavras tuas; a IA aponta uma falha de cada vez até ficar claro."],
     revisoes: ["Revisões", "Exercícios de temas antigos que voltam com intervalos cada vez maiores, para não esqueceres."],
     fila: ["Fila de exercícios", "Os exercícios por fazer de cada cadeira, pela ordem. Hoje vai buscar os próximos daqui."],
     conversa: ["Conversa", "Pergunta o que fazer hoje, onde estás atrasado ou pede um plano até ao teste."],
@@ -443,7 +444,8 @@
         conc.forEach(function (x) {
           secC.append(h("div", { class: "card review" }, h("div", { class: "row" }, chip(x.it.cadeira), h("b", null, x.it.tema)),
             h("div", { class: "t" }, x.d.map(function (c) { return c.nome; }).join(" · ")),
-            h("div", { class: "row" }, botao("Abrir o tema", "", function () { if (window.Assistente) window.Assistente.abrirTutor(x.it.cadeira, x.it.tema, API); }))));
+            h("div", { class: "row" }, botao("Explicar «" + x.d[0].nome + "» (Feynman)", "", function () { if (window.Assistente) window.Assistente.abrirFeynman(x.it.cadeira, x.it.tema, x.d[0].nome, API); }),
+              botao("Abrir o tema", "ghost", function () { if (window.Assistente) window.Assistente.abrirTutor(x.it.cadeira, x.it.tema, API); }))));
         });
         box.append(secC);
       }

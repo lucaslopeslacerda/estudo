@@ -22,6 +22,12 @@ Plano atual: FEELE à segunda e quinta, MATE1 à terça e quarta, sexta e doming
 
 Menu lateral (no iPad ao alto e no telemóvel abre no botão **Menu**): **Estudar** — Hoje, Aprender um tema, Revisões, Fila de exercícios; **Ajuda da IA** — Conversa, Criar material; **Organizar** — Temas das cadeiras, Plano da semana, Definições. Os números ao lado de Revisões e Aprender são o que há para rever hoje.
 
+## Explicar (método Feynman)
+
+No menu, **Estudar → Explicar (Feynman)**. Escolhes um conceito (de um tema, com atalhos para os conceitos do plano) e dizes de 0 a 5 quanto achas que o percebes. Depois **explicas tu**, como a um colega que faltou à aula, sem jargão (no iPad podes ditar; podes juntar um esquema em foto). A IA aponta **uma falha de cada vez** — vago, palavra técnica a tapar a explicação, falta o mecanismo, causa e efeito trocados, errado, falta uma parte — citando as tuas palavras, com uma pergunta e onde ir ver na tua sebenta, **sem dar a resposta** (se encalhares, pedes uma pista maior). Repetes até ficar clara; cada versão tem notas de precisão, clareza, mecanismo e exemplos. Depois: **analogia e onde ela quebra** (opcional), **mini-exercício** do tipo do teste e, só no fim, a **explicação-modelo** para comparares, com a tua autoavaliação ao lado da nota final. As falhas vão para o caderno de erros do tema e, se o conceito estiver no plano, a revisão é agendada. Também se abre a partir dos conceitos em Aprender e do cartão "Explicar de memória" no Hoje.
+
+Baseado no modo coach da skill [feynman-technique](https://github.com/guicortei/feynman-technique) (guicortei, MIT), com ideias da skill feynman-learning do OpenMAIC (matéria só para verificar factos; analogia e onde quebra; transferência) e do learnstack (diagnosticar vs. confirmar).
+
 ## IA
 
 No menu, com a IA à escolha em Definições: **Gemini** (gratuito), **Claude** ou **ChatGPT** (pagos por utilização na API). A chave fica só no aparelho.
