@@ -321,3 +321,5 @@ button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .8
 .learn-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .learn-tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--muted); font-weight: 500; min-height: 40px; }
 .learn-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.learn-tabs { flex-wrap: wrap; row-gap: 0; }
+.learn-tab { white-space: nowrap; flex: none; }

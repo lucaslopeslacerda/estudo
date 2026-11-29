@@ -800,7 +800,7 @@
   /* ---------- Learn to Learn: separadores ---------- */
   function mostrarLearn(tab) {
     document.querySelectorAll(".learn-tab").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"); });
-    ["todos", "bjork", "oakley"].forEach(function (t) { var el = document.getElementById("learn-" + t); if (el) el.hidden = t !== tab; });
+    ["todos", "ebbinghaus", "roediger", "bjork", "weinstein", "oakley"].forEach(function (t) { var el = document.getElementById("learn-" + t); if (el) el.hidden = t !== tab; });
     try { sessionStorage.setItem("learnTab", tab); } catch (e) {}
   }
   document.querySelectorAll(".learn-tab").forEach(function (b) { b.addEventListener("click", function () { mostrarLearn(b.dataset.tab); window.scrollTo(0, 0); }); });

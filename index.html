@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=2026-11-29.8">
+<link rel="stylesheet" href="css/style.css?v=2026-11-29.9">
 </head>
 <body>
 <div class="app">
@@ -140,8 +140,11 @@
   <!-- LEARN TO LEARN: factos dos investigadores (estático) -->
   <main id="v-learn" class="view" hidden>
     <div class="learn-tabs" role="tablist" aria-label="Learn to Learn">
-      <button type="button" role="tab" class="learn-tab" data-tab="todos" aria-selected="true">Todos os investigadores</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="todos" aria-selected="true">Todos</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="ebbinghaus" aria-selected="false">Ebbinghaus</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="roediger" aria-selected="false">Roediger e Karpicke</button>
       <button type="button" role="tab" class="learn-tab" data-tab="bjork" aria-selected="false">Os Bjork</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="weinstein" aria-selected="false">Weinstein e Sumeracki</button>
       <button type="button" role="tab" class="learn-tab" data-tab="oakley" aria-selected="false">Oakley, Sejnowski e McConville</button>
     </div>
     <div id="learn-todos" class="learn">
@@ -491,10 +494,165 @@
         </ul>
       </section>
     </div>
+    <div id="learn-ebbinghaus" class="learn" hidden>
+      <section class="card">
+        <div class="learn-head"><h2>Quem foi</h2><span class="chip">Psicologia experimental · Alemanha, 1850–1909</span></div>
+        <ul>
+          <li><b>Hermann Ebbinghaus</b>, psicólogo alemão, foi o primeiro a estudar a memória com <b>experiências medidas</b> em vez de só refletir sobre ela.</li>
+          <li>Publicou <i>Über das Gedächtnis</i> ("Sobre a memória") em 1885, com experiências feitas <b>em si próprio</b> entre 1880 e 1885.</li>
+          <li>É conhecido pela <b>curva do esquecimento</b>, pelo <b>efeito do espaçamento</b> e pelo <b>efeito da posição na lista</b>.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>Como estudou a memória</h2></div>
+        <ul>
+          <li>Inventou as <b>sílabas sem sentido</b> (consoante–vogal–consoante, como "WID" e "ZOF"). Ficou com cerca de 2300, para que o significado das palavras não interferisse nas medições.</li>
+          <li>Criou o <b>método da poupança</b>: aprendia uma lista, deixava passar um tempo, e media quanto tempo <b>poupava</b> ao reaprendê-la. Mesmo o que já não conseguia recordar era reaprendido mais depressa, ou seja, ficava algo guardado.</li>
+          <li>Verificou os resultados também com material com sentido, como poemas.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>O que descobriu</h2></div>
+        <ul>
+          <li><b>Curva do esquecimento</b>: esquecemos <b>muito depressa logo a seguir</b> a aprender (nas primeiras horas), e depois o esquecimento abranda.</li>
+          <li>Mediu a retenção após 20 minutos, 1 hora, 9 horas, 1 dia, 2 dias, 6 dias e 31 dias.</li>
+          <li><b>Efeito do espaçamento</b>: as mesmas repetições distribuídas por vários dias fixam mais do que feitas todas de seguida.</li>
+          <li><b>Repetir além do ponto em que já se sabe</b> (sobreaprendizagem) torna o esquecimento mais lento.</li>
+          <li><b>Curva de aprendizagem</b>: os primeiros ensaios rendem muito e os seguintes cada vez menos.</li>
+          <li><b>Posição na lista</b>: lembramos melhor o início e o fim de uma lista do que o meio.</li>
+          <li>Material com <b>sentido</b> é aprendido muito mais depressa do que material sem sentido.</li>
+        </ul>
+      </section>
+      <section class="card learn-acordo">
+        <h2>Ainda é válido?</h2>
+        <ul>
+          <li>Sim. Em 2015, Murre e Dros repetiram a experiência (70 horas de aprendizagem numa pessoa) e obtiveram uma curva muito parecida com a original.</li>
+          <li>A repetição encontrou um pequeno "salto" para cima às 24 horas, que pode estar ligado ao sono a consolidar a memória.</li>
+          <li>As apps de revisão espaçada (Anki, FSRS, a agenda de revisões do teu Painel) baseiam-se nesta curva: rever pouco antes de esquecer.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Referências principais</h2>
+        <ul class="small">
+          <li>Ebbinghaus, H. (1885). <i>Über das Gedächtnis.</i> (trad. inglesa: <i>Memory: A Contribution to Experimental Psychology</i>, 1913)</li>
+          <li>Murre, J. M. J. &amp; Dros, J. (2015). <i>Replication and analysis of Ebbinghaus' forgetting curve.</i> PLoS ONE.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div id="learn-roediger" class="learn" hidden>
+      <section class="card">
+        <div class="learn-head"><h2>Quem são</h2><span class="chip">Psicologia cognitiva · Washington University · Purdue</span></div>
+        <ul>
+          <li><b>Henry L. Roediger III</b>: investigador da memória na Washington University in St. Louis, uma das maiores referências mundiais sobre memória humana.</li>
+          <li><b>Jeffrey D. Karpicke</b>: foi aluno de doutoramento de Roediger e hoje dirige um laboratório de aprendizagem na Purdue University.</li>
+          <li>Os dois puseram o <b>efeito do teste</b> (recordar fortalece a memória) no centro da ciência da aprendizagem, com material de escola real e não só listas de palavras.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>Descoberta 1: testar-se ensina, não só avalia</h2><span class="chip">Roediger e Karpicke (2006)</span></div>
+        <ul>
+          <li>Alunos leram textos de ciência. Uns <b>voltaram a ler</b>; outros fizeram <b>testes de recordar</b> (escrever o que se lembravam), sem feedback.</li>
+          <li><b>5 minutos depois</b>: quem releu lembrava-se mais.</li>
+          <li><b>2 dias e 1 semana depois</b>: quem se testou lembrava-se bastante mais.</li>
+          <li>O grupo que só releu tinha lido o texto cerca de <b>14 vezes</b>, e mesmo assim lembrava-se menos do que o grupo que o leu cerca de <b>3,4 vezes</b> e se testou.</li>
+          <li>Quem releu estava <b>mais confiante</b> de que se ia lembrar, e lembrou-se menos (ilusão de competência).</li>
+          <li>Conclusão dos autores: testar é uma forma poderosa de aprender, e não apenas de avaliar.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>Descoberta 2: continuar a recordar depois de já saber</h2><span class="chip">Karpicke e Roediger (2008), Science</span></div>
+        <ul>
+          <li>Alunos aprenderam pares de palavras em suaíli e inglês.</li>
+          <li>Quando continuavam a ser <b>testados</b> nos pares que já sabiam, lembravam-se de cerca de <b>80%</b> uma semana depois.</li>
+          <li>Quando os pares que já sabiam saíam dos testes, lembravam-se de cerca de <b>33–36%</b>, mesmo que os continuassem a <b>reestudar</b>.</li>
+          <li>Reestudar o que já se sabe quase não acrescentou nada. Recordar outra vez acrescentou muito.</li>
+          <li>Os alunos <b>não previram</b> esta diferença: achavam que iam lembrar-se igualmente.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>Descoberta 3: recordar vence técnicas "profundas"</h2><span class="chip">Karpicke e Blunt (2011), Science</span></div>
+        <ul>
+          <li>Compararam quatro formas de estudar um texto de ciência: ler uma vez, ler várias vezes, fazer <b>mapas de conceitos</b>, e <b>praticar recordar</b> (ler e depois escrever de memória).</li>
+          <li>Resultados no teste final: recordar <b>67%</b>, ler várias vezes 49%, mapas de conceitos 45%, ler uma vez 27%.</li>
+          <li>A vantagem apareceu também em perguntas de <b>compreensão e inferência</b>, e não só de memória.</li>
+          <li>Recordar ganhou mesmo quando o teste final era <b>fazer um mapa de conceitos</b>.</li>
+        </ul>
+      </section>
+      <section class="card learn-acordo">
+        <h2>O que dizem para aplicar</h2>
+        <ul>
+          <li><b>Testa-te muitas vezes</b> ao estudar, em vez de reler a mesma matéria.</li>
+          <li><b>Continua a testar o que já sabes</b>, de forma espaçada. Não abandones um tema logo depois de acertar uma vez.</li>
+          <li><b>Recordar com esforço</b> (escrever de memória, resolver sem olhar) rende mais do que reconhecer a resposta.</li>
+          <li><b>Feedback depois de tentares</b> melhora ainda mais o efeito.</li>
+          <li><b>Não confies na sensação de saber</b> depois de reler: é exatamente aí que as pessoas se enganam.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Referências principais</h2>
+        <ul class="small">
+          <li>Roediger, H. L. &amp; Karpicke, J. D. (2006). <i>Test-enhanced learning: Taking memory tests improves long-term retention.</i> Psychological Science.</li>
+          <li>Karpicke, J. D. &amp; Roediger, H. L. (2008). <i>The critical importance of retrieval for learning.</i> Science.</li>
+          <li>Karpicke, J. D. &amp; Blunt, J. R. (2011). <i>Retrieval practice produces more learning than elaborative studying with concept mapping.</i> Science.</li>
+          <li>Brown, P. C., Roediger, H. L. &amp; McDaniel, M. A. (2014). <i>Make It Stick: The Science of Successful Learning.</i></li>
+        </ul>
+      </section>
+    </div>
+
+    <div id="learn-weinstein" class="learn" hidden>
+      <section class="card">
+        <div class="learn-head"><h2>Quem são</h2><span class="chip">Psicologia cognitiva aplicada · The Learning Scientists</span></div>
+        <ul>
+          <li><b>Yana Weinstein</b> (University of Massachusetts Lowell) e <b>Megan Sumeracki</b> (Rhode Island College), psicólogas cognitivas.</li>
+          <li>Fundaram <b>The Learning Scientists</b>, um projeto que traduz a investigação sobre aprendizagem em materiais práticos para alunos e professores (posters, podcast, guias).</li>
+          <li>Escreveram <i>Understanding How We Learn: A Visual Guide</i> (2018) e, com Christopher Madan, o artigo de revisão <i>Teaching the Science of Learning</i> (2018).</li>
+          <li>Ponto de partida: estas estratégias estão bem provadas, mas quase nenhum manual de formação de professores as ensina todas.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>As 6 estratégias de estudo eficazes</h2></div>
+        <ol>
+          <li><b>Prática espaçada</b>: distribuir o estudo por vários dias em vez de o concentrar na véspera.</li>
+          <li><b>Prática de recordar</b>: ir buscar a informação à memória (testes, escrever de memória, exercícios sem olhar).</li>
+          <li><b>Elaboração</b>: perguntar e explicar <i>como</i> e <i>porquê</i> as coisas funcionam, e ligar ideias entre si.</li>
+          <li><b>Intercalar</b>: alternar entre tipos de problemas ou temas na mesma sessão.</li>
+          <li><b>Exemplos concretos</b>: usar casos específicos para perceber ideias abstratas. A memória guarda melhor o concreto do que o abstrato.</li>
+          <li><b>Dupla codificação</b>: juntar palavras e imagens (esquemas, diagramas, linhas do tempo) para a mesma ideia, criando dois caminhos para a recordar.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <div class="learn-head"><h2>Como as organizam: três fases</h2></div>
+        <ul>
+          <li><b>Planear</b>: prática espaçada e intercalar (<i>quando</i> e <i>em que ordem</i> estudas).</li>
+          <li><b>Reforçar</b>: prática de recordar (fixar o que aprendeste).</li>
+          <li><b>Perceber</b>: elaboração, exemplos concretos e dupla codificação (construir a compreensão).</li>
+        </ul>
+      </section>
+      <section class="card learn-acordo">
+        <h2>Notas práticas que dão</h2>
+        <ul>
+          <li>Começa a recordar <b>logo cedo</b>, mesmo antes de te sentires preparado. Recordar é estudar, não é só verificar.</li>
+          <li>Depois de recordar, <b>confirma no material</b> o que falhou.</li>
+          <li>Para intercalar, os temas devem ser <b>parecidos o suficiente</b> para te obrigarem a distinguir qual método usar.</li>
+          <li>Com exemplos concretos, procura o que eles têm em <b>comum</b> (o princípio por trás). Se te lembras só do exemplo, falta-te a ideia.</li>
+          <li>Na dupla codificação, o desenho deve <b>explicar</b> a ideia, não ser decoração. Desenhar tu o esquema de memória junta dupla codificação e recordar.</li>
+          <li>Estas estratégias funcionam <b>em conjunto</b>, não são escolhas alternativas.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Referências principais</h2>
+        <ul class="small">
+          <li>Weinstein, Y., Madan, C. R. &amp; Sumeracki, M. A. (2018). <i>Teaching the science of learning.</i> Cognitive Research: Principles and Implications.</li>
+          <li>Weinstein, Y., Sumeracki, M. &amp; Caviglioli, O. (2018). <i>Understanding How We Learn: A Visual Guide.</i></li>
+          <li>The Learning Scientists — learningscientists.org</li>
+        </ul>
+      </section>
+    </div>
   </main>
 
   <main id="v-definicoes" class="view" hidden>
-    <p class="hint small mono" id="versao">Versão 2026-11-29.8 (Learn to Learn: Bjork, Oakley)</p>
+    <p class="hint small mono" id="versao">Versão 2026-11-29.9 (Learn to Learn: 6 separadores)</p>
     <section class="card">
       <h2>Sincronizar entre aparelhos</h2>
       <div id="sync-off">
@@ -560,11 +718,11 @@
 </div><!-- .app -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/store.js?v=2026-11-29.8"></script>
-<script src="js/ia.js?v=2026-11-29.8"></script>
-<script src="js/sync.js?v=2026-11-29.8"></script>
-<script src="js/faster.js?v=2026-11-29.8"></script>
-<script src="js/assistente.js?v=2026-11-29.8"></script>
-<script src="js/app.js?v=2026-11-29.8"></script>
+<script src="js/store.js?v=2026-11-29.9"></script>
+<script src="js/ia.js?v=2026-11-29.9"></script>
+<script src="js/sync.js?v=2026-11-29.9"></script>
+<script src="js/faster.js?v=2026-11-29.9"></script>
+<script src="js/assistente.js?v=2026-11-29.9"></script>
+<script src="js/app.js?v=2026-11-29.9"></script>
 </body>
 </html>
