@@ -511,7 +511,7 @@
     var ex = tutorDe(cid, tema);
     if (!ex) { ex = { id: P.uid(), cadeira: cid, tema: tema, mensagens: [], sessoes: [], cheatsheet: "", nivel: 0, criado: P.hoje(), modo: "exame", meta: 75, conceitos: [], erros: [], testes: [] }; P.Store.por("tutor", ex); }
     S.sub = "tutor"; S.tut.id = ex.id; S.tut.erro = ""; S.tut.verCheat = false; S.tut.quiz = null;
-    S.tut.plano = { texto: "", ficheiros: [] }; S.tut.modo = ex.modo || "exame";
+    S.tut.plano = { texto: "", ficheiros: [] }; S.tut.modo = ex.modo || "exame"; S.tut.fonteTxt = null; S.tut.msgCaderno = ""; S.tut.copiaManual = null;
     location.hash = "#ia"; redesenhar(); window.scrollTo(0, 0);
   }
   function guardarTema(it, patch) {
@@ -566,50 +566,151 @@
     })), h("p", { class: "hint small" }, F.MODOS[valor] ? F.MODOS[valor].desc : ""));
   }
 
-  /* Passo 1: plano de conceitos + diagnóstico */
+  /* ---------- Fonte da matéria: cadernos do Gemini Notebook ---------- */
+  var MAX_FONTE = 30000;
+  /* Cadernos conhecidos: o notebook ligado a cada cadeira (Plano → Cadeiras) + os que juntares aqui. */
+  function cadernos() {
+    var l = [];
+    P.ativas().forEach(function (c) { if (/^https:\/\//i.test(c.notebook || "")) l.push({ id: "cad:" + c.id, nome: c.sigla + " — " + c.nome, url: c.notebook, cadeira: c.id }); });
+    (P.Store.plano().cadernos || []).forEach(function (k) { if (k && k.url) l.push({ id: k.id, nome: k.nome, url: k.url }); });
+    return l;
+  }
+  function pedidoCaderno(tema) {
+    return "Preciso de estudar «" + tema + "». Usa só as fontes deste caderno (sebentas, slides, TPs, cadernos de exercícios) e responde em português de Portugal:\n" +
+      "1. Onde está este tema: fonte e páginas.\n" +
+      "2. A teoria essencial e as fórmulas, com a notação da sebenta.\n" +
+      "3. O método de resolução, passo a passo.\n" +
+      "4. Todos os exemplos resolvidos sobre o tema, com a resolução completa.\n" +
+      "5. Todos os exercícios propostos sobre o tema: fonte, página, número, enunciado completo e a solução, se existir.\n" +
+      "6. Erros comuns ou avisos que o professor ou a sebenta deem.\n" +
+      "Não resumas os exemplos nem os enunciados: copia-os completos, com os valores.";
+  }
+  /* Botão-link: copia o pedido e abre o caderno num separador novo (no iPad tem de ser o próprio toque a abrir). */
+  function botaoCaderno(cadernoUrl, tema, rotulo, aoCopiar) {
+    return h("a", { class: "button-like primary", href: cadernoUrl || "https://notebooklm.google.com/", target: "_blank", rel: "noopener", on: { click: function () {
+      var txt = pedidoCaderno(tema);
+      P.copiar(txt).then(function () { aoCopiar("Pedido copiado. No caderno, cola-o no chat e envia; depois copia a resposta inteira."); },
+        function () { S.tut.copiaManual = txt; aoCopiar("Não deu para copiar sozinho: copia o pedido abaixo."); redesenhar(); });
+    } } }, rotulo);
+  }
+  function iaDe(it) { return it && it.ia && IA.chave(it.ia) ? it.ia : undefined; }
+  function nomeIA(f) { return f && IA.FORNECEDORES[f] ? IA.FORNECEDORES[f].nome : "a IA de Definições"; }
+  function seletorIA(valor, aoMudar) {
+    var com = IA.comChave();
+    if (!com.length) return h("p", { class: "hint" }, "Ainda não tens nenhuma IA com chave. Cola uma chave em ", h("a", { href: "#definicoes" }, "Definições"), " (o Gemini é gratuito).");
+    var v = valor && com.indexOf(valor) >= 0 ? valor : com[0];
+    return h("div", { class: "stack-s" }, h("div", { class: "row" }, com.map(function (f) {
+      return btn(IA.FORNECEDORES[f].nome, "toggle", function () { aoMudar(f); }, { "aria-pressed": v === f ? "true" : "false" });
+    })), h("p", { class: "hint small" }, "Só aparecem as IAs com chave em Definições. Para juntar outra, cola lá a chave dela."));
+  }
+
+  /* Passo 1: de onde vem a matéria, quem ensina, objetivo → plano de conceitos + diagnóstico */
   function cartaoPlano(it) {
     var t = S.tut, pl = t.plano;
-    var card = h("div", { class: "card" }, h("h2", null, "Passo 1 — Plano do tema e diagnóstico"),
-      h("p", { class: "hint" }, "A IA divide «" + it.tema + "» em 4 a 8 conceitos pela ordem certa e faz-te 6 perguntas rápidas (bases incluídas) para ver de onde partes. Responde sem apontamentos; se não souberes, carrega em «Não sei»."));
-    card.append(h("div", { class: "label" }, "Objetivo"), seletorModo(t.modo, function (k) { t.modo = k; redesenhar(); }));
-    var ta = h("textarea", { id: "pl-txt", rows: "4", placeholder: "Opcional: cola o índice da sebenta, o texto dos slides ou o que o professor disse que sai neste tema", on: { input: function (e) { pl.texto = e.target.value; } } });
-    ta.value = pl.texto;
-    card.append(h("div", { class: "field" }, h("label", { class: "label", for: "pl-txt" }, "Material (opcional)"), ta));
-    var fi = h("input", { type: "file", id: "pl-fich", multiple: true, accept: "application/pdf,image/*,.txt,.md", class: "sr", on: { change: async function (e) {
-      var fs = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
-      for (var i = 0; i < fs.length; i++) { try { pl.ficheiros.push(await IA.lerFicheiro(fs[i])); } catch (er) { t.erro = er.message; } }
-      redesenhar();
-    } } });
-    card.append(h("div", { class: "row" }, h("label", { class: "button-like", for: "pl-fich" }, "Anexar PDF ou fotos"), fi,
-      pl.ficheiros.map(function (x, i) { return h("span", { class: "chip" }, x.nome, btn("×", "ghost", function () { pl.ficheiros.splice(i, 1); redesenhar(); }, { "aria-label": "Tirar " + x.nome })); })));
+    var cks = cadernos();
+    if (pl.origem == null) pl.origem = cks.length ? "notebook" : "nada";
+    if (!pl.ia) pl.ia = iaDe(it) || IA.comChave()[0] || "";
+    if (!pl.caderno || !cks.some(function (k) { return k.id === pl.caderno; })) {
+      var daCadeira = cks.filter(function (k) { return k.cadeira === it.cadeira; })[0];
+      pl.caderno = (daCadeira || cks[0] || {}).id || "";
+    }
+    var card = h("div", { class: "card" }, h("h2", null, "Começar «" + it.tema + "»"));
+
+    // 1. matéria
+    card.append(h("h3", null, "1. Onde está a matéria?"),
+      h("div", { class: "row" },
+        btn("No meu Gemini Notebook", "toggle", function () { pl.origem = "notebook"; redesenhar(); }, { "aria-pressed": pl.origem === "notebook" ? "true" : "false" }),
+        btn("Vou colar ou anexar", "toggle", function () { pl.origem = "colar"; redesenhar(); }, { "aria-pressed": pl.origem === "colar" ? "true" : "false" }),
+        btn("Não tenho material", "toggle", function () { pl.origem = "nada"; redesenhar(); }, { "aria-pressed": pl.origem === "nada" ? "true" : "false" })));
+    if (pl.origem === "notebook") {
+      var sel = h("select", { id: "pl-cad", on: { change: function (e) { pl.caderno = e.target.value; redesenhar(); } } },
+        cks.map(function (k) { return h("option", { value: k.id, selected: k.id === pl.caderno }, k.nome); }));
+      card.append(cks.length ? h("div", { class: "field" }, h("label", { class: "label", for: "pl-cad" }, "Caderno"), sel)
+        : h("p", { class: "hint" }, "Ainda não tens cadernos ligados. Junta um abaixo (ou liga o notebook da cadeira em ", h("a", { href: "#plano" }, "Plano → Cadeiras → Editar"), ")."));
+      // juntar outro caderno
+      var nk = t.novoCad || (t.novoCad = { nome: "", url: "", aberto: false });
+      if (nk.aberto || !cks.length) {
+        var iN = h("input", { type: "text", id: "nk-nome", placeholder: "Nome (ex.: FEELE — Sebentas)", value: nk.nome, on: { input: function (e) { nk.nome = e.target.value; } } });
+        var iU = h("input", { type: "text", id: "nk-url", placeholder: "https://notebooklm.google.com/notebook/…", value: nk.url, on: { input: function (e) { nk.url = e.target.value; } } });
+        card.append(h("div", { class: "fields" }, campo("nk-nome", "Nome do caderno", iN), campo("nk-url", "Link do caderno (abre-o e copia o endereço)", iU)),
+          h("div", { class: "row" }, btn("Guardar caderno", "", function () {
+            if (!nk.nome.trim() || !/^https:\/\//i.test(nk.url.trim())) { t.erro = "Escreve o nome e cola o link do caderno (começa por https://)."; redesenhar(); return; }
+            var id = "nb:" + P.uid();
+            P.Store.alterarPlano({ cadernos: (P.Store.plano().cadernos || []).concat([{ id: id, nome: nk.nome.trim(), url: nk.url.trim() }]) });
+            pl.caderno = id; t.novoCad = null; t.erro = ""; redesenhar();
+          })));
+      } else card.append(h("div", { class: "row" }, btn("+ Outro caderno", "ghost", function () { nk.aberto = true; redesenhar(); })));
+      var cad = cks.filter(function (k) { return k.id === pl.caderno; })[0];
+      if (cad) {
+        var msg = h("span", { class: "hint", role: "status" }, t.msgCaderno || "");
+        card.append(h("p", { class: "hint" }, "a) Carrega no botão: o pedido fica copiado e o caderno abre. Cola-o no chat do caderno e envia."),
+          h("div", { class: "row" }, botaoCaderno(cad.url, it.tema, "Copiar pedido e abrir «" + cad.nome + "» ↗", function (m) { t.msgCaderno = m; msg.textContent = m; }), msg));
+        if (t.copiaManual) card.append(h("textarea", { readonly: true, rows: "5", class: "mono small", "aria-label": "Pedido para copiar" }, t.copiaManual));
+        card.append(h("p", { class: "hint" }, "b) Copia a resposta inteira do caderno e cola-a aqui:"));
+      }
+    }
+    if (pl.origem !== "nada") {
+      var ta = h("textarea", { id: "pl-txt", rows: pl.origem === "notebook" ? "7" : "4",
+        placeholder: pl.origem === "notebook" ? "Cola aqui a resposta do Gemini Notebook" : "Cola o texto da sebenta ou dos slides deste tema",
+        on: { input: function (e) { pl.texto = e.target.value; } } });
+      ta.value = pl.texto;
+      card.append(ta);
+      if (pl.origem === "colar") {
+        var fi = h("input", { type: "file", id: "pl-fich", multiple: true, accept: "application/pdf,image/*,.txt,.md", class: "sr", on: { change: async function (e) {
+          var fs = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
+          for (var i = 0; i < fs.length; i++) { try { pl.ficheiros.push(await IA.lerFicheiro(fs[i])); } catch (er) { t.erro = er.message; } }
+          redesenhar();
+        } } });
+        card.append(h("div", { class: "row" }, h("label", { class: "button-like", for: "pl-fich" }, "Anexar PDF ou fotos"), fi,
+          pl.ficheiros.map(function (x, i) { return h("span", { class: "chip" }, x.nome, btn("×", "ghost", function () { pl.ficheiros.splice(i, 1); redesenhar(); }, { "aria-label": "Tirar " + x.nome })); })));
+      }
+    }
+
+    // 2. quem ensina
+    card.append(h("h3", null, "2. Quem te ensina?"), seletorIA(pl.ia, function (f) { pl.ia = f; redesenhar(); }));
+    // 3. objetivo
+    card.append(h("h3", null, "3. Objetivo"), seletorModo(t.modo, function (k) { t.modo = k; redesenhar(); }));
+
+    card.append(h("p", { class: "hint" }, "A IA divide o tema em 4 a 8 conceitos pela ordem certa e faz-te 6 perguntas rápidas (bases incluídas) para ver de onde partes. Responde sem apontamentos; se não souberes, carrega em «Não sei»."));
     card.append(h("div", { class: "row" }, btn(t.aEsperar ? "A preparar…" : "Criar plano e diagnóstico", "primary", function () { criarPlano(it); }, { disabled: t.aEsperar || null }),
       h("span", { class: "spacer" }),
-      btn("Estudar sem plano", "ghost", function () { t.semPlano[it.id] = true; t.verPlano[it.id] = false; redesenhar(); }, { title: "Só o tutor, sem conceitos nem revisões" })));
+      btn("Estudar sem plano", "ghost", function () { t.semPlano[it.id] = true; t.verPlano[it.id] = false; guardarTema(it, { ia: pl.ia || null }); redesenhar(); }, { title: "Só o tutor, sem conceitos nem revisões" })));
     if (t.erro) card.append(erroBox(t.erro));
     return card;
   }
+  function blocoFonte(it, max) {
+    var f = it.fonte;
+    if (!f || !f.texto) return "";
+    return "\n\nMATÉRIA DO ALUNO (" + (f.caderno ? "tirada do caderno «" + f.caderno + "» do Gemini Notebook" : "colada pelo aluno") + "). " +
+      "Segue esta matéria: a mesma notação, os mesmos métodos e, sempre que puderes, os exemplos e exercícios daqui, dizendo a fonte e a página. Se faltar algo, completa com o que é dado no 1.º ano.\n" +
+      "«««\n" + f.texto.slice(0, max || 15000) + "\n»»»";
+  }
   function sistemaBase(it) {
     var c = P.cad(it.cadeira) || P.Store.get().cadeiras[it.cadeira] || { sigla: "", nome: "" };
-    return "És professor de " + c.nome + " (" + c.sigla + ", ISEP, 1.º ano de Engenharia Eletrotécnica e de Computadores). Português de Portugal. Matemática em LaTeX entre $…$.\nSOBRE O ALUNO:\n" + perfil();
+    return "És professor de " + c.nome + " (" + c.sigla + ", ISEP, 1.º ano de Engenharia Eletrotécnica e de Computadores). Português de Portugal. Matemática em LaTeX entre $…$.\nSOBRE O ALUNO:\n" + perfil() + blocoFonte(it);
   }
   var FORMATO_MC = "{\"pergunta\": \"…\", \"opcoes\": [\"…\", \"…\", \"…\", \"…\"], \"certa\": 0, \"explicacao\": \"porque é esta, numa ou duas frases\", \"conceito\": \"nome EXATO de um conceito da lista (ou 'Bases: …')\"}";
   async function criarPlano(it) {
-    var t = S.tut;
-    if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    var t = S.tut, pl = t.plano;
+    var ia = pl.ia && IA.chave(pl.ia) ? pl.ia : undefined;
+    if (!ia && !IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    if (pl.origem === "notebook" && !pl.texto.trim()) { t.erro = "Cola primeiro a resposta do Gemini Notebook (passo b). Se o tema não estiver lá, escolhe «Não tenho material»."; redesenhar(); return; }
+    var cad = cadernos().filter(function (k) { return k.id === pl.caderno; })[0];
+    var fonte = pl.origem !== "nada" && pl.texto.trim() ? { texto: pl.texto.trim().slice(0, MAX_FONTE), caderno: pl.origem === "notebook" && cad ? cad.nome : "", url: pl.origem === "notebook" && cad ? cad.url : "", d: P.hoje() } : (it.fonte || null);
+    var itF = Object.assign({}, it, { fonte: fonte });
     t.aEsperar = true; t.erro = ""; redesenhar();
     var prompt = "Tema: «" + it.tema + "». " + F.MODOS[t.modo].prompt + "\n\n" +
       "1) Divide o tema em 4 a 8 conceitos/competências pela ordem em que se aprendem. Cada um deve aprender-se numa sessão curta (~20 min) e ter exercícios típicos próprios. Nomes curtos e concretos (máx. 8 palavras), de preferência verbos: «Aplicar o divisor de tensão», «Calcular a resistência equivalente».\n" +
       "2) Faz um diagnóstico de 6 perguntas de escolha múltipla, da mais fácil para a mais difícil: 2 sobre as bases de que o tema precisa (pré-requisitos de matemática ou de matéria anterior; conceito = «Bases: …») e 4 sobre os conceitos da lista. Perguntas curtas, de compreensão ou cálculo rápido em papel, como nos testes. 4 opções plausíveis, uma certa.\n" +
-      (t.plano.texto.trim() || t.plano.ficheiros.length ? "Usa o material do aluno (abaixo/anexo) para seguir a matéria como é dada nesta cadeira.\n" : "") +
-      "Responde só com JSON: {\"conceitos\": [\"…\"], \"diagnostico\": [" + FORMATO_MC + "]}" +
-      (t.plano.texto.trim() ? "\n\nMATERIAL DO ALUNO:\n" + t.plano.texto.trim() : "");
+      (fonte || pl.ficheiros.length ? "Segue a matéria do aluno (no sistema e/ou em anexo): os conceitos devem corresponder à forma como o tema é dado nesta cadeira.\n" : "") +
+      "Responde só com JSON: {\"conceitos\": [\"…\"], \"diagnostico\": [" + FORMATO_MC + "]}";
     try {
-      var r = await IA.pedirJson({ sistema: sistemaBase(it), mensagens: [{ role: "user", conteudo: [{ tipo: "texto", texto: prompt }].concat(t.plano.ficheiros) }], maxTokens: 5000 });
+      var r = await IA.pedirJson({ fornecedor: ia, sistema: sistemaBase(itF), mensagens: [{ role: "user", conteudo: [{ tipo: "texto", texto: prompt }].concat(pl.origem === "colar" ? pl.ficheiros : []) }], maxTokens: 5000 });
       var cs = F.novosConceitos(r.conceitos);
       if (!cs.length) throw new Error("A IA não devolveu conceitos. Tenta outra vez.");
       var diag = F.perguntasValidas(r.diagnostico);
-      guardarTema(it, { conceitos: cs, modo: t.modo, diagPendente: diag.length ? diag : null, diag: null, lacunas: [] });
-      t.plano = { texto: "", ficheiros: [] }; t.verPlano[it.id] = false;
+      guardarTema(it, { conceitos: cs, modo: t.modo, ia: ia || null, fonte: fonte, diagPendente: diag.length ? diag : null, diag: null, lacunas: [] });
+      t.plano = { texto: "", ficheiros: [] }; t.verPlano[it.id] = false; t.msgCaderno = ""; t.copiaManual = null;
       t.quiz = diag.length ? { tipo: "diag", perguntas: diag, respostas: {} } : null;
     } catch (e) { t.erro = e.message; }
     t.aEsperar = false; redesenhar();
@@ -618,7 +719,7 @@
   async function gerarTeste(it) {
     var t = S.tut, ap = F.aprendidos(it);
     if (!ap.length) return;
-    if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    if (!iaDe(it) && !IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
     t.aEsperar = true; t.erro = ""; redesenhar();
     var erros = (it.erros || []).slice(0, 8).map(function (e) { return "- [" + e.conceito + "] " + e.pergunta + " → " + e.porque; }).join("\n");
     var prompt = "Tema: «" + it.tema + "». " + F.MODOS[it.modo || "exame"].prompt + "\n" +
@@ -627,7 +728,7 @@
       "Faz um mini-teste de 6 perguntas de escolha múltipla sobre estes conceitos, como nos testes do ISEP: compreensão e cálculos curtos em papel. Dá mais peso aos conceitos com menos revisões ou com falhas e aos erros recentes (mesmo tipo de pergunta, números diferentes). 4 opções plausíveis, uma certa.\n" +
       "Responde só com JSON: {\"perguntas\": [" + FORMATO_MC + "]}";
     try {
-      var r = await IA.pedirJson({ sistema: sistemaBase(it), prompt: prompt, maxTokens: 4000 });
+      var r = await IA.pedirJson({ fornecedor: iaDe(it), sistema: sistemaBase(it), prompt: prompt, maxTokens: 4000 });
       var qs = F.perguntasValidas(r.perguntas || r);
       if (!qs.length) throw new Error("A IA não devolveu perguntas. Tenta outra vez.");
       t.quiz = { tipo: "teste", perguntas: qs, respostas: {} };
@@ -674,6 +775,30 @@
     var t = S.tut, hoje = P.hoje(), cs = it.conceitos || [], dev = F.devidos(it, hoje), novo = F.proximoNovo(it);
     var ap = cs.filter(function (c) { return c.feito; }).length, ut = F.ultimoTeste(it), mt = F.meta(it);
     var wrap = h("div", { class: "stack-s" });
+    // matéria (Gemini Notebook) e IA que ensina
+    var com = IA.comChave(), atualIA = iaDe(it) || com[0] || "";
+    var selIA = h("select", { id: "tut-ia", class: "inline", "aria-label": "IA que ensina", on: { change: function (e) { guardarTema(it, { ia: e.target.value }); } } },
+      com.map(function (f) { return h("option", { value: f, selected: f === atualIA }, IA.FORNECEDORES[f].nome); }));
+    var fo = it.fonte;
+    var taF = h("textarea", { id: "tut-fonte", rows: "6", placeholder: "Cola aqui a resposta do Gemini Notebook (ou o texto da sebenta) sobre este tema", on: { input: function (e) { t.fonteTxt = e.target.value; } } });
+    taF.value = t.fonteTxt != null ? t.fonteTxt : (fo && fo.texto) || "";
+    var urlCad = (fo && fo.url) || ((cadernos().filter(function (k) { return k.cadeira === it.cadeira; })[0]) || {}).url;
+    var msgF = h("span", { class: "hint", role: "status" }, t.msgCaderno || "");
+    wrap.append(h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", { class: "label" }, "Matéria"), h("span", { class: "small" },
+        fo && fo.texto ? (fo.caderno ? "do caderno «" + fo.caderno + "»" : "colada por ti") + " · " + P.curta(fo.d) : "sem matéria da sebenta (a IA usa o que sabe)"),
+        h("span", { class: "spacer" }), h("span", { class: "label" }, "Ensina"), com.length ? selIA : h("a", { href: "#definicoes", class: "small" }, "pôr chave")),
+      h("details", { class: "feitos", open: t.verFonte || null, on: { toggle: function (e) { t.verFonte = e.target.open; } } },
+        h("summary", null, fo && fo.texto ? "Ver ou atualizar a matéria" : "Juntar matéria do Gemini Notebook"),
+        h("div", { class: "stack-s" },
+          h("div", { class: "row" }, botaoCaderno(urlCad, it.tema, "Copiar pedido e abrir o caderno ↗", function (m) { t.msgCaderno = m; msgF.textContent = m; }), msgF),
+          t.copiaManual ? h("textarea", { readonly: true, rows: "4", class: "mono small", "aria-label": "Pedido para copiar" }, t.copiaManual) : null,
+          taF,
+          h("div", { class: "row" }, btn("Guardar matéria", "", function () {
+            var txt = (t.fonteTxt != null ? t.fonteTxt : taF.value).trim();
+            guardarTema(it, { fonte: txt ? { texto: txt.slice(0, MAX_FONTE), caderno: (fo && fo.caderno) || "", url: urlCad || "", d: P.hoje() } : null });
+            t.fonteTxt = null; t.copiaManual = null; P.toast(txt ? "Matéria guardada: as próximas sessões usam-na." : "Matéria tirada.");
+          }))))));
     var metaIn = h("input", { type: "number", id: "tut-meta", min: "10", max: "100", step: "5", value: String(mt), class: "num", "aria-label": "Meta em %",
       on: { change: function (e) { var v = parseInt(e.target.value, 10); if (v >= 10 && v <= 100) guardarTema(it, { meta: v }); } } });
     wrap.append(h("div", { class: "card" },
@@ -809,7 +934,7 @@
     if (!it || t.aEsperar) return;
     texto = (texto || t.texto || "").trim();
     if (!texto && !t.imagem) return;
-    if (!IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
+    if (!iaDe(it) && !IA.pronto()) { t.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
     var img = t.imagem;
     var msgs = (it.mensagens || []).concat([{ role: "user", texto: (texto || "Corrige a minha resolução.") + (img ? " [foto: " + img.nome + "]" : ""), oculta: oculta || undefined }]);
     P.Store.alterar("tutor", it.id, { mensagens: msgs.slice(-40) });
@@ -820,7 +945,7 @@
         if (i === arr.length - 1 && img) cont = [{ tipo: "texto", texto: texto || "Corrige a minha resolução." }, img];
         return { role: m.role, conteudo: cont };
       });
-      var r = await IA.pedir({ sistema: sistemaTutor(it), mensagens: hist, maxTokens: 1500 });
+      var r = await IA.pedir({ fornecedor: iaDe(it), sistema: sistemaTutor(it), mensagens: hist, maxTokens: 1500 });
       var atual = P.Store.item("tutor", it.id) || it;
       P.Store.alterar("tutor", it.id, { mensagens: (atual.mensagens || []).concat([{ role: "assistant", texto: r.trim() || "(sem resposta)" }]).slice(-40) });
     } catch (e) { t.erro = e.message; }
@@ -834,6 +959,7 @@
       var conversa = it.mensagens.map(function (m) { return (m.role === "user" ? "ALUNO: " : "TUTOR: ") + m.texto; }).join("\n\n");
       var temPlano = (it.conceitos || []).length > 0;
       var r = await IA.pedirJson({
+        fornecedor: iaDe(it),
         sistema: sistemaTutor(it),
         prompt: "A sessão terminou. Conversa da sessão:\n\n" + conversa + "\n\nResponde só com JSON: {\"resumo\": \"2-3 frases: o que se trabalhou, o que ele já faz bem e o que falhou\", " +
           "\"cheatsheet\": \"cheat sheet COMPLETA e atualizada do tema em Markdown (fórmulas, método em passos, erros a evitar), máx. 250 palavras, juntando a anterior\", " +
