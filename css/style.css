@@ -241,3 +241,10 @@ button.opcao.warn { background: var(--warn-soft); color: var(--warn); }
 .ia-def-nota { font-size: .84rem; color: var(--muted); }
 .ia-def-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .ia-def-msg { font-size: .88rem; }
+.diagrama { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); max-height: 70vh; padding: 8px; }
+.diagrama-in { transform-origin: top left; width: max-content; min-width: 100%; }
+.diagrama-in svg { max-width: none; height: auto; }
+.tabela-wrap { overflow-x: auto; }
+table.tabela { border-collapse: collapse; width: 100%; font-size: .88rem; }
+table.tabela th, table.tabela td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+table.tabela th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }

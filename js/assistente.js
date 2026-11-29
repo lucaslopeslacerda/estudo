@@ -251,8 +251,57 @@
   var TIPOS = {
     guia: { nome: "Guia de estudo", desc: "Ideias, fórmulas, método passo a passo, erros típicos e exercícios. Para depois de cada aula." },
     cartoes: { nome: "Cartões e quiz", desc: "Cartões pergunta/resposta, um quiz e metas, a partir dos slides." },
-    curso: { nome: "Mini-curso", desc: "Um tema inteiro em secções curtas, cada uma com uma pergunta de verificação, mais cartões e quiz." }
+    curso: { nome: "Mini-curso", desc: "Um tema inteiro em secções curtas, cada uma com uma pergunta de verificação, mais cartões e quiz." },
+    exames: { nome: "Exames antigos", desc: "Anexa testes e exames antigos (PDF ou fotos): a IA agrupa os exercícios por tipo, ordena-os pelo que mais sai e monta o plano até ao teste." },
+    mapa: { nome: "Mapa mental", desc: "O tema num mapa: ideia central, ramos e ligações. Abre também no Obsidian." },
+    diagrama: { nome: "Diagrama", desc: "Fluxograma do método para resolver um exercício típico, ou o esquema de como as partes se ligam." }
   };
+
+  /* ---------- diagramas (Mermaid, também usado pelo Obsidian) ---------- */
+  var mermaidPronto = null, svgCache = {};
+  function carregarMermaid() {
+    if (mermaidPronto) return mermaidPronto;
+    mermaidPronto = new Promise(function (res, rej) {
+      var sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+      sc.onload = function () {
+        var escuro = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+        window.mermaid.initialize({ startOnLoad: false, theme: escuro ? "dark" : "default", securityLevel: "strict", fontFamily: "Inter, system-ui, sans-serif" });
+        res(window.mermaid);
+      };
+      sc.onerror = function () { mermaidPronto = null; rej(new Error("Não consegui carregar o desenhador de diagramas (precisa de internet).")); };
+      document.head.appendChild(sc);
+    });
+    return mermaidPronto;
+  }
+  function blocoDiagrama(codigo) {
+    var z = S.mat.zoom || 1;
+    var alvo = h("div", { class: "diagrama-in", style: "transform:scale(" + z + ")" });
+    var caixa = h("div", { class: "diagrama" }, alvo);
+    if (svgCache[codigo]) alvo.innerHTML = svgCache[codigo];
+    else {
+      alvo.append(h("p", { class: "hint" }, "A desenhar…"));
+      carregarMermaid().then(function (m) {
+        return m.render("mmd" + Date.now() + Math.floor(Math.random() * 1e5), codigo);
+      }).then(function (r) { svgCache[codigo] = r.svg; alvo.innerHTML = r.svg; })
+        .catch(function (e) {
+          alvo.replaceChildren(h("div", { class: "notice" }, "O diagrama não se deixou desenhar: " + String(e.message || e).slice(0, 200) + ". Gera outra vez ou corrige o código abaixo."),
+            h("pre", { class: "mono small" }, codigo));
+        });
+    }
+    var barra = h("div", { class: "row" },
+      btn("−", "ghost", function () { S.mat.zoom = Math.max(0.4, z - 0.2); redesenhar(); }, { "aria-label": "Afastar" }),
+      h("span", { class: "hint mono" }, Math.round(z * 100) + "%"),
+      btn("+", "ghost", function () { S.mat.zoom = Math.min(3, z + 0.2); redesenhar(); }, { "aria-label": "Aproximar" }),
+      h("span", { class: "spacer" }),
+      btn("Descarregar SVG", "ghost", function () {
+        if (!svgCache[codigo]) return;
+        var a = h("a", { href: URL.createObjectURL(new Blob([svgCache[codigo]], { type: "image/svg+xml" })), download: "diagrama.svg" });
+        document.body.append(a); a.click(); a.remove();
+      }),
+      btn("Copiar código (draw.io)", "ghost", function () { P.copiar(codigo).then(function () { P.toast("Código Mermaid copiado. No draw.io, usa a opção de inserir Mermaid e cola-o."); }); }));
+    return h("div", { class: "stack-s" }, barra, caixa);
+  }
   function vistaMaterial(box) {
     var m = S.mat;
     if (m.resultado) { box.append(vistaResultado(m.resultado, !m.abertoId)); return; }
@@ -308,6 +357,23 @@
     var cartoes = "\"cartoes\": [{\"frente\": \"pergunta curta\", \"verso\": \"resposta curta\"}] (8 a 14), " +
       "\"quiz\": [{\"pergunta\": \"…\", \"opcoes\": [\"…\", \"…\", \"…\", \"…\"], \"certa\": 0, \"explicacao\": \"…\"}] (5 a 8, com distratores plausíveis), " +
       "\"exercicios\": [\"enunciado completo\"] (4 a 6, do mais fácil ao mais difícil, sem resolução)";
+    var exs = "\"exercicios\": [\"enunciado completo\"] (3 a 5, do mais fácil ao mais difícil, sem resolução)";
+    if (tipo === "exames") return "Cadeira: " + c.sigla + " (" + c.nome + ")." + (tema ? " Foco: " + tema + "." : "") +
+      " Recebes testes/exames antigos. Português de Portugal.\n" +
+      "1. Identifica cada exercício (prova + número, ex.: \"Teste 2024, ex. 2\") e classifica-o por TIPO de exercício (o que é preciso saber fazer).\n" +
+      "2. Conta em quantas provas aparece cada tipo e a cotação habitual, se existir.\n" +
+      "3. Ordena os tipos do mais importante (sai mais e vale mais) para o menos.\n" +
+      "4. Faz um plano curto para um trabalhador-estudante com 1h30 a 2h por dia útil: primeiro os tipos que mais saem.\n" +
+      "Usa só exercícios que existem nas provas enviadas; nunca inventes.\n" +
+      "Responde só com JSON: {\"titulo\": \"…\", \"n_provas\": N, \"tipos\": [{\"tipo\": \"…\", \"tema\": \"…\", \"aparece\": \"3 de 4 provas\", \"cotacao\": \"~4 valores ou vazio\", \"exercicios\": [\"Teste 2024, ex. 2\"]}], " +
+      "\"plano\": [\"Passo 1: …\"] (4 a 8), \"exercicios\": [\"Teste 2024, ex. 2 — tipo\"] (os mais importantes por ordem de prioridade, máx. 15)}";
+    if (tipo === "mapa") return base + "Cria um MAPA MENTAL do tema na sintaxe Mermaid \"mindmap\". Regras da sintaxe: primeira linha \"mindmap\"; a raiz é \"  root((Tema))\"; cada nível tem mais 2 espaços de indentação; " +
+      "no máximo 4 níveis e 30 nós; rótulos com 1 a 5 palavras, SEM parênteses, parênteses retos, chavetas, aspas, dois pontos nem $ (escreve fórmulas por extenso simples, ex.: V = R x I). " +
+      "Responde só com JSON: {\"titulo\": \"…\", \"mermaid\": \"mindmap\\n  root((…))\\n    …\", \"legenda\": \"2 frases: como ler o mapa\", " + exs + "}";
+    if (tipo === "diagrama") return base + "Cria um DIAGRAMA em Mermaid \"flowchart TD\": de preferência o MÉTODO para resolver um exercício típico do tema (passos e decisões); se o tema for mais estrutural, como as partes se ligam. " +
+      "Regras da sintaxe: primeira linha \"flowchart TD\"; ids simples (A, B, C1…); rótulos SEMPRE entre aspas, ex.: A[\"Identificar os nós\"], D{\"Há fontes de corrente?\"}; setas com rótulo: A -->|\"sim\"| B; " +
+      "no máximo 20 nós; sem $ nem LaTeX nos rótulos (escreve V = R x I). " +
+      "Responde só com JSON: {\"titulo\": \"…\", \"mermaid\": \"flowchart TD\\n  A[\\\"…\\\"] --> B[\\\"…\\\"]\", \"legenda\": \"2 a 3 frases sobre como usar o diagrama\", " + exs + "}";
     if (tipo === "cartoes") return base + "Cria CARTÕES, QUIZ e METAS. Responde só com JSON: {\"titulo\": \"…\", " + cartoes + ", \"metas\": [\"meta concreta e verificável\"] (3 a 5)}";
     return base + "Cria um MINI-CURSO sobre o tema, em 3 a 6 secções curtas (cada uma ~120 palavras, com um exemplo). Responde só com JSON: {\"titulo\": \"…\", \"objetivos\": [\"No fim, consegues …\"] (3 a 5), " +
       "\"seccoes\": [{\"titulo\": \"…\", \"texto\": \"Markdown\", \"verifica\": {\"pergunta\": \"…\", \"resposta\": \"…\"}}], " + cartoes + "}";
@@ -316,6 +382,7 @@
     var m = S.mat, c = P.cad(m.cad);
     if (!c) { m.erro = "Escolhe a cadeira."; redesenhar(); return; }
     if (!m.texto.trim() && !m.ficheiros.length && !m.tema.trim()) { m.erro = "Cola o material, anexa um ficheiro ou, pelo menos, escreve o tema."; redesenhar(); return; }
+    if (m.tipo === "exames" && !m.texto.trim() && !m.ficheiros.length) { m.erro = "Anexa os PDFs ou as fotos dos testes antigos (ou cola o texto deles)."; redesenhar(); return; }
     if (!IA.pronto()) { m.erro = "Falta escolher a IA e colar a chave em Definições."; redesenhar(); return; }
     m.aEsperar = true; m.erro = ""; redesenhar();
     var conteudo = [{ tipo: "texto", texto: promptMaterial(m.tipo, c, m.tema.trim()) + (m.texto.trim() ? "\n\nMATERIAL:\n" + m.texto.trim() : "") }].concat(m.ficheiros);
@@ -352,17 +419,40 @@
       exs.length ? btn("Pôr os " + exs.length + " exercícios na fila de " + (c ? c.sigla : ""), novo ? "" : "primary", function () {
         var base = P.maxOrdem() + 1, tema = item.tema || item.titulo;
         P.acao(P.plural(exs.length, "exercício adicionado", "exercícios adicionados") + " à fila.", function () {
-          P.Store.lote(function () { exs.forEach(function (e, i) { P.Store.por("tarefas", { id: P.uid() + i, cadeira: item.cadeira, texto: (tema ? tema + ": " : "") + e, onde: "Gerado pela IA (" + item.titulo + ")", feita: false, ordem: base + i, criada: P.hoje(), origem: "ia" }); }); });
+          P.Store.lote(function () { exs.forEach(function (e, i) { P.Store.por("tarefas", { id: P.uid() + i, cadeira: item.cadeira, texto: item.tipo === "exames" ? e : (tema ? tema + ": " : "") + e, onde: item.tipo === "exames" ? "Exames antigos (" + item.titulo + ")" : "Gerado pela IA (" + item.titulo + ")", feita: false, ordem: base + i, criada: P.hoje(), origem: "ia" }); }); });
         });
       }) : null,
       k.cartoes && k.cartoes.length ? btn("Copiar cartões (para o Memo)", "ghost", function () {
         P.copiar(k.cartoes.map(function (x) { return x.frente.replace(/;/g, ",") + " ; " + x.verso.replace(/;/g, ","); }).join("\n"))
           .then(function () { P.toast("Cartões copiados: uma linha por cartão, frente ; verso."); }, function () { P.toast("Não deu para copiar."); });
       }) : null,
-      item.tipo === "guia" ? btn("Copiar texto", "ghost", function () { P.copiar(k).then(function () { P.toast("Guia copiado (Markdown): cola-o no Obsidian."); }); }) : null);
+      item.tipo === "guia" ? btn("Copiar texto", "ghost", function () { P.copiar(k).then(function () { P.toast("Guia copiado (Markdown): cola-o no Obsidian."); }); }) : null,
+      k.mermaid ? btn("Copiar para o Obsidian", "ghost", function () {
+        P.copiar("# " + (k.titulo || item.titulo) + "\n\n```mermaid\n" + k.mermaid + "\n```\n\n" + (k.legenda || "") + "\n")
+          .then(function () { P.toast("Copiado. Cola numa nota do Obsidian: o diagrama aparece desenhado."); });
+      }) : null);
     box.append(acoes);
     var doc = h("div", { class: "card material" });
     if (item.tipo === "guia") doc.append(md(k));
+    else if (item.tipo === "mapa" || item.tipo === "diagrama") {
+      doc.append(h("h2", null, k.titulo || item.titulo));
+      if (k.legenda) doc.append(h("p", { class: "hint" }, k.legenda));
+      doc.append(blocoDiagrama(String(k.mermaid || "")));
+      var exd = exerciciosDe(item);
+      if (exd.length) doc.append(h("h3", null, "Exercícios"), h("ol", null, exd.map(function (e) { var li = h("li"); li.innerHTML = IA.markdown(e).replace(/^<p>|<\/p>$/g, ""); return li; })));
+    } else if (item.tipo === "exames") {
+      doc.append(h("h2", null, k.titulo || item.titulo), k.n_provas ? h("p", { class: "hint" }, "Analisadas " + k.n_provas + " provas.") : null);
+      doc.append(h("h3", null, "O que mais sai"));
+      var tb = h("table", { class: "tabela" }, h("thead", null, h("tr", null, ["#", "Tipo de exercício", "Aparece", "Cotação", "Onde"].map(function (t) { return h("th", null, t); }))));
+      var corpoT = h("tbody");
+      (k.tipos || []).forEach(function (t, i) {
+        corpoT.append(h("tr", null, h("td", { class: "mono" }, String(i + 1)), h("td", null, h("b", null, t.tipo), t.tema ? h("div", { class: "hint small" }, t.tema) : null),
+          h("td", null, t.aparece || ""), h("td", null, t.cotacao || ""), h("td", { class: "small" }, (t.exercicios || []).join(" · "))));
+      });
+      tb.append(corpoT); doc.append(h("div", { class: "tabela-wrap" }, tb));
+      if (k.plano && k.plano.length) doc.append(h("h3", null, "Plano"), h("ol", null, k.plano.map(function (x) { return h("li", null, x); })));
+      if ((k.exercicios || []).length) doc.append(h("h3", null, "Exercícios por ordem de prioridade"), h("ol", null, k.exercicios.map(function (x) { return h("li", null, x); })));
+    }
     else {
       doc.append(h("h2", null, k.titulo || item.titulo));
       if (k.objetivos && k.objetivos.length) doc.append(h("div", { class: "objetivos" }, h("div", { class: "label" }, "Objetivos"), h("ul", null, k.objetivos.map(function (o) { return h("li", null, o); }))));

@@ -81,6 +81,7 @@
         return { role: m.role === "assistant" ? "model" : "user", parts: partes(m.conteudo).map(function (p) {
           if (p.tipo === "imagem") return { inline_data: { mime_type: p.mime || "image/jpeg", data: p.base64 } };
           if (p.tipo === "pdf") return { inline_data: { mime_type: "application/pdf", data: p.base64 } };
+          if (p.tipo === "youtube") return { file_data: { file_uri: p.url } };
           return { text: p.texto };
         }) };
       }),
@@ -104,6 +105,7 @@
         return { role: m.role === "assistant" ? "assistant" : "user", content: partes(m.conteudo).map(function (p) {
           if (p.tipo === "imagem") return { type: "image", source: { type: "base64", media_type: p.mime || "image/jpeg", data: p.base64 } };
           if (p.tipo === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: p.base64 } };
+          if (p.tipo === "youtube") throw new Error(SO_GEMINI);
           return { type: "text", text: p.texto };
         }) };
       })
@@ -134,6 +136,7 @@
       msgs.push({ role: m.role === "assistant" ? "assistant" : "user", content: partes(m.conteudo).map(function (p) {
         if (p.tipo === "imagem") return { type: "image_url", image_url: { url: "data:" + (p.mime || "image/jpeg") + ";base64," + p.base64 } };
         if (p.tipo === "pdf") return { type: "file", file: { filename: p.nome || "documento.pdf", file_data: "data:application/pdf;base64," + p.base64 } };
+        if (p.tipo === "youtube") throw new Error(SO_GEMINI);
         return { type: "text", text: p.texto };
       }) });
     });
@@ -148,10 +151,20 @@
   }
 
   var IMPL = { gemini: gemini, claude: claude, openai: openai };
+  var SO_GEMINI = "Só o Gemini consegue ver vídeos do YouTube. Cola uma chave do Gemini (gratuito ou pago) em Definições.";
+
+  /* Para vídeos: usa o Gemini mesmo que a IA escolhida seja outra (o pago, se tiver chave). */
+  function fornecedorVideo() {
+    var f = fornecedor();
+    if (FORNECEDORES[f].api === "gemini" && chave(f)) return f;
+    if (chave("geminipago")) return "geminipago";
+    if (chave("gemini")) return "gemini";
+    return null;
+  }
 
   async function pedir(o) {
-    var f = fornecedor();
-    if (!chave(f)) { var e = new Error("Falta a chave do " + FORNECEDORES[f].nome + ". Cola-a em Definições."); e.semChave = true; throw e; }
+    var f = (o && o.fornecedor) || fornecedor();
+    if (!f || !chave(f)) { var e = new Error(f ? "Falta a chave do " + FORNECEDORES[f].nome + ". Cola-a em Definições." : SO_GEMINI); e.semChave = true; throw e; }
     o = Object.assign({ mensagens: [] }, o);
     if (!o.mensagens.length && o.prompt) o.mensagens = [{ role: "user", conteudo: o.prompt }];
     try { return await IMPL[FORNECEDORES[f].api](o, f); }
@@ -297,7 +310,7 @@
   }
 
   global.IA = {
-    FORNECEDORES: FORNECEDORES, pedir: pedir, pedirJson: pedirJson, json: json, pronto: pronto,
+    FORNECEDORES: FORNECEDORES, pedir: pedir, fornecedorVideo: fornecedorVideo, pedirJson: pedirJson, json: json, pronto: pronto,
     fornecedor: fornecedor, nome: function () { return FORNECEDORES[fornecedor()].nome; }, modelo: modelo,
     lerFicheiro: lerFicheiro, markdown: markdown, matematica: matematica, esc: esc, montarDefinicoes: montarDefinicoes
   };
