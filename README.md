@@ -18,9 +18,13 @@ Plano atual: FEELE à segunda e quinta, MATE1 à terça e quarta, sexta e doming
 - Sincronização opcional entre aparelhos através de um **gist secreto** da conta GitHub (token com a permissão *Gists: Read and write*). Sem servidor e sem custos.
 - Cópia de segurança em ficheiro JSON (descarregar e importar).
 
-## Assistente (IA)
+## Menu
 
-Separador **Assistente**, com a IA à escolha em Definições: **Gemini** (gratuito), **Claude** ou **ChatGPT** (pagos por utilização na API). A chave fica só no aparelho.
+Menu lateral (no iPad ao alto e no telemóvel abre no botão **Menu**): **Estudar** — Hoje, Aprender um tema, Revisões, Fila de exercícios; **Ajuda da IA** — Conversa, Criar material; **Organizar** — Temas das cadeiras, Plano da semana, Definições. Os números ao lado de Revisões e Aprender são o que há para rever hoje.
+
+## IA
+
+No menu, com a IA à escolha em Definições: **Gemini** (gratuito), **Claude** ou **ChatGPT** (pagos por utilização na API). A chave fica só no aparelho.
 
 - **Programa**: temas de cada cadeira pela ordem da matéria (escritos à mão ou organizados pela IA a partir do programa), estado *Por começar / A estudar / Dominado*, data do teste e ritmo necessário (temas por semana). Cada tema liga aos exercícios do Gemini Notebook, ao Aprender e ao Material.
 - **Conversa**: assistente do semestre que vê o plano, os temas, a fila e as revisões ("O que faço hoje?", "Plano até ao teste").

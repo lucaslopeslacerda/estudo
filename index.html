@@ -20,29 +20,42 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=2026-11-29.3">
+<link rel="stylesheet" href="css/style.css?v=2026-11-29.4">
 </head>
 <body>
+<div class="app">
+  <aside class="side" id="side" aria-label="Menu">
+    <div class="brand"><span>Painel de Estudo</span><button type="button" class="ghost fechar-menu" id="fechar-menu" aria-label="Fechar menu">×</button></div>
+    <nav class="menu">
+      <div class="grupo">Estudar</div>
+      <a href="#hoje" data-view="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoje</span></a>
+      <a href="#aprender" data-view="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg><span>Aprender um tema</span><b class="badge" id="b-aprender"></b></a>
+      <a href="#revisoes" data-view="revisoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/></svg><span>Revisões</span><b class="badge" id="b-revisoes"></b></a>
+      <a href="#fila" data-view="fila"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Fila de exercícios</span></a>
+      <div class="grupo">Ajuda da IA</div>
+      <a href="#conversa" data-view="conversa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Conversa</span></a>
+      <a href="#material" data-view="material"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Criar material</span></a>
+      <div class="grupo">Organizar</div>
+      <a href="#programa" data-view="programa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h6"/><path d="m16 17 2 2 4-4"/></svg><span>Temas das cadeiras</span></a>
+      <a href="#plano" data-view="plano"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Plano da semana</span></a>
+      <a href="#definicoes" data-view="definicoes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Definições</span></a>
+    </nav>
+    <a href="#definicoes" id="sync" class="sync off"><i></i>Só neste aparelho</a>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
 <div class="wrap">
-  <header class="top">
+  <div class="mobilebar"><button type="button" id="abrir-menu" aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><span id="mb-title"></span></div>
+  <header class="top" id="top-hoje">
     <div class="date-row">
       <div class="title-block">
         <div class="label" id="weekday">Hoje</div>
         <h1 id="headline">Painel de Estudo</h1>
       </div>
-      <a href="#definicoes" id="sync" class="sync off"><i></i>Só neste aparelho</a>
     </div>
     <div class="week" id="week" aria-label="Plano da semana"></div>
   </header>
-
-  <nav class="tabs" aria-label="Vistas">
-    <a href="#hoje" data-view="hoje">Hoje</a>
-    <a href="#fila" data-view="fila">Fila</a>
-    <a href="#revisoes" data-view="revisoes">Revisões</a>
-    <a href="#plano" data-view="plano">Plano</a>
-    <a href="#ia" data-view="ia">Assistente</a>
-    <a href="#definicoes" data-view="definicoes">Definições</a>
-  </nav>
+  <div class="pagehead" id="pagehead" hidden><h1 id="ph-t"></h1><p class="hint" id="ph-d"></p></div>
 
   <!-- HOJE: preenchido pelo app.js -->
   <main id="v-hoje" class="view"></main>
@@ -122,7 +135,7 @@
 
   <!-- DEFINIÇÕES -->
   <main id="v-definicoes" class="view" hidden>
-    <p class="hint small mono" id="versao">Versão 2026-11-29.3 (Aprender + Gemini Notebook)</p>
+    <p class="hint small mono" id="versao">Versão 2026-11-29.4 (menu lateral)</p>
     <section class="card">
       <h2>Sincronizar entre aparelhos</h2>
       <div id="sync-off">
@@ -178,20 +191,21 @@
         <li><b>Feito + revisão:</b> usa-o nos exercícios típicos de cada tema. Esse exercício volta mais tarde como revisão, cada vez mais espaçado se o conseguires fazer.</li>
         <li><b>Pedir exercícios à IA:</b> na Fila, escreves o tema e escolhes onde perguntar (o notebook da cadeira no Gemini Notebook, ou o ChatGPT, o Claude, o Qwen, o DeepSeek ou o Gemini). A app copia o guião e abre o site. Colas o guião, copias a resposta e colas de volta: cada linha vira um exercício com a página já preenchida.</li>
         <li><b>Adiar:</b> se não tiveres o material contigo, o exercício vai para o fim da fila e aparece o seguinte.</li>
-        <li><b>Assistente:</b> em <i>Programa</i> ficam os temas de cada cadeira e o ritmo até ao teste; em <i>Conversa</i> perguntas o que fazer; em <i>Material</i> transformas apontamentos e slides em guias, cartões, quizzes e exercícios para a fila; em <i>Aprender</i> estudas um tema pelo método FASTER: plano de conceitos, diagnóstico, sessões com ordem fixa (rever de memória → conceito novo → exercícios → erros), revisões espaçadas e mini-testes.</li>
+        <li><b>Menu lateral:</b> em <i>Estudar</i> está o dia a dia (Hoje, Aprender um tema, Revisões, Fila); em <i>Ajuda da IA</i> perguntas o que fazer (Conversa) ou transformas apontamentos em guias, cartões, quizzes e diagramas (Criar material); em <i>Organizar</i> ficam os temas de cada cadeira, o plano da semana e as definições. <i>Aprender um tema</i> usa o método FASTER: plano de conceitos, diagnóstico, sessões com ordem fixa (rever de memória → conceito novo → exercícios → erros), revisões espaçadas e mini-testes, com a matéria do teu Gemini Notebook.</li>
         <li><b>Regra:</b> organizar nunca deve levar mais de 5 minutos por semana.</li>
       </ol>
     </section>
   </main>
 </div>
 
+</div><!-- .app -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/store.js?v=2026-11-29.3"></script>
-<script src="js/ia.js?v=2026-11-29.3"></script>
-<script src="js/sync.js?v=2026-11-29.3"></script>
-<script src="js/faster.js?v=2026-11-29.3"></script>
-<script src="js/assistente.js?v=2026-11-29.3"></script>
-<script src="js/app.js?v=2026-11-29.3"></script>
+<script src="js/store.js?v=2026-11-29.4"></script>
+<script src="js/ia.js?v=2026-11-29.4"></script>
+<script src="js/sync.js?v=2026-11-29.4"></script>
+<script src="js/faster.js?v=2026-11-29.4"></script>
+<script src="js/assistente.js?v=2026-11-29.4"></script>
+<script src="js/app.js?v=2026-11-29.4"></script>
 </body>
 </html>

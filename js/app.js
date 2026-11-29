@@ -8,7 +8,21 @@
   var ESCADA = [2, 7, 21, 45, 90, 180]; // dias até à próxima revisão, por nível
   var FALHOU_DIAS = 2;
   var CORES = ["c1", "c2", "c3", "c4", "c5", "c6"];
-  var VISTAS = ["hoje", "fila", "revisoes", "plano", "ia", "definicoes"];
+  var VISTAS = ["hoje", "aprender", "revisoes", "fila", "conversa", "material", "programa", "plano", "definicoes"];
+  var ALIAS = { ia: "aprender" };
+  var DA_IA = { aprender: "tutor", conversa: "conversa", material: "material", programa: "programa" }; // vistas desenhadas pelo assistente.js
+  function elDe(v) { return DA_IA[v] ? "ia" : v; }
+  var PAGINAS = {
+    hoje: ["Hoje", ""],
+    aprender: ["Aprender um tema", "Estudar um tema com plano, diagnóstico e tutor, usando a matéria do teu Gemini Notebook."],
+    revisoes: ["Revisões", "Exercícios de temas antigos que voltam com intervalos cada vez maiores, para não esqueceres."],
+    fila: ["Fila de exercícios", "Os exercícios por fazer de cada cadeira, pela ordem. Hoje vai buscar os próximos daqui."],
+    conversa: ["Conversa", "Pergunta o que fazer hoje, onde estás atrasado ou pede um plano até ao teste."],
+    material: ["Criar material", "Transforma apontamentos, slides ou testes antigos em guias, cartões, quizzes, mapas e exercícios."],
+    programa: ["Temas das cadeiras", "Os temas de cada cadeira pela ordem da matéria, o estado de cada um e o ritmo até ao teste."],
+    plano: ["Plano da semana", "Que cadeira estudas em cada dia, quantos exercícios por sessão e as tuas cadeiras."],
+    definicoes: ["Definições", "IA e chaves, sincronização entre aparelhos e cópias de segurança."]
+  };
 
   /* ---------- dados iniciais (o plano combinado) ---------- */
   function semente() {
@@ -312,7 +326,8 @@
     if (v === "fila") renderFila();
     if (v === "revisoes") renderRevisoes();
     if (v === "plano") renderPlano();
-    if (v === "ia" && window.Assistente) window.Assistente.render(API);
+    if (DA_IA[v] && window.Assistente) window.Assistente.render(API, DA_IA[v]);
+    renderBadges();
     if (v === "definicoes") renderDefinicoes();
     renderSelects();
   }
@@ -731,7 +746,7 @@
         .then(function () { btn.disabled = false; render(); });
     });
     $("#sync-agora").addEventListener("click", function () { Sync.agora(); });
-    if (window.IA) IA.montarDefinicoes($("#ia-def"), function () { if (vistaAtual() === "ia") render(); });
+    if (window.IA) IA.montarDefinicoes($("#ia-def"), function () { if (DA_IA[vistaAtual()]) render(); });
     $("#sync-desligar").addEventListener("click", function () {
       var b = $("#sync-desligar");
       if (b.dataset.armado) { Sync.desligar(); delete b.dataset.armado; b.textContent = "Desligar"; render(); return; }
@@ -760,16 +775,38 @@
   }
 
   /* ---------- vistas ---------- */
-  function vistaAtual() { var v = location.hash.slice(1); return VISTAS.indexOf(v) >= 0 ? v : "hoje"; }
+  function vistaAtual() { var v = location.hash.slice(1); v = ALIAS[v] || v; return VISTAS.indexOf(v) >= 0 ? v : "hoje"; }
   function mostrarVista() {
     var v = vistaAtual();
-    VISTAS.forEach(function (n) { $("#v-" + n).hidden = n !== v; });
-    document.querySelectorAll("nav.tabs a").forEach(function (a) {
+    if (ALIAS[location.hash.slice(1)]) history.replaceState(null, "", "#" + v);
+    ["hoje", "fila", "revisoes", "plano", "ia", "definicoes"].forEach(function (n) { $("#v-" + n).hidden = n !== elDe(v); });
+    document.querySelectorAll("nav.menu a").forEach(function (a) {
       if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    $("#top-hoje").hidden = v !== "hoje";
+    $("#pagehead").hidden = v === "hoje";
+    $("#ph-t").textContent = PAGINAS[v][0]; $("#ph-d").textContent = PAGINAS[v][1];
+    $("#mb-title").textContent = PAGINAS[v][0];
+    document.title = (v === "hoje" ? "" : PAGINAS[v][0] + " · ") + "Painel de Estudo";
+    fecharMenu();
     UI.editar = null; UI.maisUm = v === "hoje" ? UI.maisUm : 0; if (v !== "fila") UI.gemini = null; esconderToast();
     render();
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- menu lateral ---------- */
+  function abrirMenu() { document.body.classList.add("menu-aberto"); var a = $("nav.menu a[aria-current]") || $("nav.menu a"); if (a) a.focus(); }
+  function fecharMenu() { document.body.classList.remove("menu-aberto"); }
+  $("#abrir-menu").addEventListener("click", abrirMenu);
+  $("#fechar-menu").addEventListener("click", fecharMenu);
+  $("#scrim").addEventListener("click", fecharMenu);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharMenu(); });
+  function renderBadges() {
+    var hojeD = hoje();
+    var nRev = devidas().length;
+    var nConc = window.FASTER ? Store.lista("tutor").reduce(function (m, it) { return m + FASTER.devidos(it, hojeD).length; }, 0) : 0;
+    $("#b-revisoes").textContent = nRev ? String(nRev) : ""; $("#b-revisoes").title = nRev ? nRev + " para hoje" : "";
+    $("#b-aprender").textContent = nConc ? String(nConc) : ""; $("#b-aprender").title = nConc ? nConc + " conceitos para explicar de memória" : "";
   }
 
   /* ---------- API para o separador Assistente (js/assistente.js) ---------- */

@@ -35,7 +35,7 @@
   }
   function md(texto) { var d = h("div", { class: "md" }); d.innerHTML = IA.markdown(texto); return d; }
   function semIA() {
-    return h("div", { class: "notice" }, "Para usar o Assistente, escolhe a IA (Gemini, ChatGPT, Claude, Qwen ou DeepSeek) e cola a chave em ",
+    return h("div", { class: "notice" }, "Para usar a IA, escolhe-a (Gemini, ChatGPT, Claude, Qwen ou DeepSeek) e cola a chave em ",
       h("a", { href: "#definicoes" }, "Definições"), ". O Gemini é gratuito.");
   }
   function erroBox(msg) { return msg ? h("div", { class: "notice" }, msg) : null; }
@@ -55,7 +55,7 @@
 
   /* Redesenha só este separador, mantendo o foco e o cursor (as respostas da IA chegam enquanto se escreve). */
   function redesenhar() {
-    if (!P || location.hash.slice(1) !== "ia") return;
+    if (!P || ["aprender", "conversa", "material", "programa", "ia"].indexOf(location.hash.slice(1)) < 0) return;
     var a = document.activeElement, id = a && a.id, s0 = null, s1 = null;
     try { s0 = a.selectionStart; s1 = a.selectionEnd; } catch (e) {}
     desenhar();
@@ -136,7 +136,7 @@
               var tu = tutorDe(c.id, t.nome), cs = tu && tu.conceitos || [];
               return btn(cs.length ? "Aprender " + cs.filter(function (x) { return x.feito; }).length + "/" + cs.length : "Aprender", "ghost", function () { abrirTutor(c.id, t.nome); }, { title: "Treino FASTER deste tema" });
             })(),
-            btn("Material", "ghost", function () { S.sub = "material"; S.mat.cad = c.id; S.mat.tema = t.nome; S.mat.resultado = null; redesenhar(); }),
+            btn("Material", "ghost", function () { S.sub = "material"; S.mat.cad = c.id; S.mat.tema = t.nome; S.mat.resultado = null; location.hash = "#material"; }),
             P.botaoApagar("tema" + t.id, function () { P.acao("Tema apagado.", function () { P.Store.apagar("temas", t.id); }); }))));
       });
       sec.append(lista);
@@ -512,7 +512,7 @@
     if (!ex) { ex = { id: P.uid(), cadeira: cid, tema: tema, mensagens: [], sessoes: [], cheatsheet: "", nivel: 0, criado: P.hoje(), modo: "exame", meta: 75, conceitos: [], erros: [], testes: [] }; P.Store.por("tutor", ex); }
     S.sub = "tutor"; S.tut.id = ex.id; S.tut.erro = ""; S.tut.verCheat = false; S.tut.quiz = null;
     S.tut.plano = { texto: "", ficheiros: [] }; S.tut.modo = ex.modo || "exame"; S.tut.fonteTxt = null; S.tut.msgCaderno = ""; S.tut.copiaManual = null;
-    location.hash = "#ia"; redesenhar(); window.scrollTo(0, 0);
+    if (location.hash !== "#aprender") location.hash = "#aprender"; else redesenhar(); window.scrollTo(0, 0);
   }
   function guardarTema(it, patch) {
     P.Store.alterar("tutor", it.id, patch);
@@ -986,13 +986,9 @@
   /* =====================================================================
    * Separador
    * ===================================================================== */
-  var SUBS = [["programa", "Programa"], ["tutor", "Aprender"], ["conversa", "Conversa"], ["material", "Material"]];
   function desenhar() {
     var box = document.getElementById("v-ia"); if (!box) return;
     box.replaceChildren();
-    box.append(h("div", { class: "subtabs", role: "tablist" }, SUBS.map(function (s) {
-      return h("button", { type: "button", role: "tab", "aria-selected": S.sub === s[0] ? "true" : "false", class: "subtab", on: { click: function () { S.sub = s[0]; redesenhar(); } } }, s[1]);
-    })));
     if (S.sub !== "programa" && !IA.pronto()) box.append(semIA());
     var corpo = h("div", { class: "stack" });
     if (S.sub === "programa") vistaPrograma(corpo);
@@ -1003,7 +999,7 @@
   }
 
   window.Assistente = {
-    render: function (api) { P = api; desenhar(); },
+    render: function (api, sub) { P = api; if (sub) S.sub = sub; desenhar(); },
     abrirTutor: function (cid, tema, api) { if (!P) P = api; abrirTutor(cid, tema); }
   };
 })();
