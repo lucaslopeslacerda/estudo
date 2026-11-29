@@ -3,7 +3,7 @@
  *  - Conversa: assistente do semestre que conhece o plano, a fila e as revisões (ideia do OpenStudy)
  *  - Material: guia de estudo, cartões + quiz + metas, mini-curso (lecture-to-study-guide, study-skills, lesson-generator)
  *  - Tutor: professor em várias sessões, com resumo e cheat sheet (teach)
- * Usa js/ia.js (Claude, Gemini ou ChatGPT, à escolha em Definições).
+ * Usa js/ia.js (Gemini, ChatGPT, Claude, Qwen ou DeepSeek, à escolha em Definições).
  */
 (function () {
   "use strict";
@@ -33,7 +33,7 @@
   }
   function md(texto) { var d = h("div", { class: "md" }); d.innerHTML = IA.markdown(texto); return d; }
   function semIA() {
-    return h("div", { class: "notice" }, "Para usar o Assistente, escolhe a IA (Claude, Gemini ou ChatGPT) e cola a chave em ",
+    return h("div", { class: "notice" }, "Para usar o Assistente, escolhe a IA (Gemini, ChatGPT, Claude, Qwen ou DeepSeek) e cola a chave em ",
       h("a", { href: "#definicoes" }, "Definições"), ". O Gemini é gratuito.");
   }
   function erroBox(msg) { return msg ? h("div", { class: "notice" }, msg) : null; }
@@ -126,7 +126,7 @@
           h("div", { class: "acts" },
             btn("↑", "ghost", function () { trocar(ts[i - 1], t); }, { "aria-label": "Subir", disabled: i === 0 }),
             btn("↓", "ghost", function () { trocar(t, ts[i + 1]); }, { "aria-label": "Descer", disabled: i === ts.length - 1 }),
-            btn("Exercícios", "ghost", function () { P.pedirExercicios(c.id, t.nome); }, { title: "Pedir exercícios deste tema ao Gemini Notebook" }),
+            btn("Exercícios", "ghost", function () { P.pedirExercicios(c.id, t.nome); }, { title: "Pedir exercícios deste tema à IA" }),
             btn("Tutor", "ghost", function () { abrirTutor(c.id, t.nome); }),
             btn("Material", "ghost", function () { S.sub = "material"; S.mat.cad = c.id; S.mat.tema = t.nome; S.mat.resultado = null; redesenhar(); }),
             P.botaoApagar("tema" + t.id, function () { P.acao("Tema apagado.", function () { P.Store.apagar("temas", t.id); }); }))));

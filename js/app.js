@@ -233,13 +233,27 @@
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(texto);
     return Promise.reject(new Error("sem área de transferência"));
   }
+  /* Onde colar o guião: o notebook da cadeira ou o chat de outra IA (com os cadernos carregados lá). */
+  var DESTINOS = {
+    notebook: { nome: "Gemini Notebook (notebook da cadeira)", url: "https://notebooklm.google.com/" },
+    chatgpt: { nome: "ChatGPT", url: "https://chatgpt.com/" },
+    claude: { nome: "Claude", url: "https://claude.ai/new" },
+    qwen: { nome: "Qwen", url: "https://chat.qwen.ai/" },
+    deepseek: { nome: "DeepSeek", url: "https://chat.deepseek.com/" },
+    gemini: { nome: "Gemini (chat)", url: "https://gemini.google.com/app" }
+  };
+  function destino() { try { var d = localStorage.getItem("estudo-destino"); return DESTINOS[d] ? d : "notebook"; } catch (e) { return "notebook"; } }
   function painelGemini(c) {
-    var g = UI.gemini;
+    var g = UI.gemini, dest = destino(), D = DESTINOS[dest], nb = dest === "notebook";
     var nPadrao = novosDoDia(diaSemana());
     var box = h("div", { class: "gemini card" });
-    box.append(h("div", { class: "row" }, h("h3", null, "Pedir exercícios ao Gemini"), h("span", { class: "spacer" }),
+    box.append(h("div", { class: "row" }, h("h3", null, "Pedir exercícios à IA"), h("span", { class: "spacer" }),
       botao("Fechar", "ghost", function () { UI.gemini = null; render(); })));
-    if (!c.notebook) {
+    var fDest = h("select", { id: "gm-dest", on: { change: function (e) { try { localStorage.setItem("estudo-destino", e.target.value); } catch (er) {} render(); } } },
+      Object.keys(DESTINOS).map(function (k) { var o = h("option", { value: k }, DESTINOS[k].nome); if (k === dest) o.selected = true; return o; }));
+    box.append(h("div", { class: "field" }, h("label", { class: "label", for: "gm-dest" }, "Onde perguntar"), fDest));
+    if (!nb) box.append(h("p", { class: "hint" }, "Usa uma conversa ou projeto do " + D.nome + " onde já tenhas carregado os cadernos de exercícios de " + c.sigla + ", senão a IA não sabe as páginas. O " + D.nome + " no site usa a tua conta normal (não a chave da API)."));
+    if (nb && !c.notebook) {
       box.append(h("p", { class: "hint" }, "Primeiro guarda o link do notebook de " + c.sigla + ": abre-o no Gemini Notebook, copia o endereço e cola-o em ",
         h("a", { href: "#plano" }, "Plano → Cadeiras → Editar"), ". Sem link, o guião é copiado na mesma e abres o notebook à mão."));
     }
@@ -251,24 +265,24 @@
       h("div", { class: "field grow" }, h("label", { class: "label", for: "gm-tema" }, "1. Tema"), fTema),
       h("div", { class: "field narrow" }, h("label", { class: "label", for: "gm-n" }, "Quantos"), fN)));
     var msg = h("span", { class: "hint", role: "status" }, g.msg || "");
-    var abrirAttrs = { class: "button-like primary", target: "_blank", rel: "noopener", href: c.notebook || "https://notebooklm.google.com/",
+    var abrirAttrs = { class: "button-like primary", target: "_blank", rel: "noopener", href: nb ? (c.notebook || D.url) : D.url,
       on: { click: function (e) {
         var tema = fTema.value.trim();
         if (!tema) { e.preventDefault(); g.msg = "Escreve o tema primeiro."; msg.textContent = g.msg; fTema.focus(); return; }
         g.tema = tema; g.n = parseInt(fN.value, 10) || nPadrao;
         var texto = guiao(tema, g.n, c);
-        copiar(texto).then(function () { g.msg = "Guião copiado. Cola-o no chat do notebook (toque longo → Colar)."; msg.textContent = g.msg; },
+        copiar(texto).then(function () { g.msg = "Guião copiado. Cola-o no chat (toque longo → Colar)."; msg.textContent = g.msg; },
           function () { g.copiaManual = texto; g.msg = "Não deu para copiar sozinho: copia o guião abaixo."; render(); });
       } } };
-    box.append(h("div", { class: "row" }, h("a", abrirAttrs, c.notebook ? "2. Copiar guião e abrir o notebook ↗" : "2. Copiar guião e abrir o Gemini Notebook ↗"), msg));
+    box.append(h("div", { class: "row" }, h("a", abrirAttrs, nb ? (c.notebook ? "2. Copiar guião e abrir o notebook ↗" : "2. Copiar guião e abrir o Gemini Notebook ↗") : "2. Copiar guião e abrir o " + D.nome + " ↗"), msg));
     if (g.copiaManual) box.append(h("textarea", { readonly: true, rows: "5", class: "mono small", "aria-label": "Guião para copiar" }, g.copiaManual));
     var fResp = h("textarea", { id: "gm-resp", rows: "5", placeholder: "Incertezas de medição: ex. 3 | Caderno de Exercícios 2, p. 14\nIncertezas de medição: ex. 5 | Caderno de Exercícios 2, p. 15",
       on: { input: function (e) { g.resp = e.target.value; } } });
     fResp.value = g.resp || "";
-    box.append(h("div", { class: "field" }, h("label", { class: "label", for: "gm-resp" }, "3. Cola aqui a resposta do Gemini"), fResp));
+    box.append(h("div", { class: "field" }, h("label", { class: "label", for: "gm-resp" }, "3. Cola aqui a resposta"), fResp));
     box.append(h("div", { class: "row" }, botao("4. Pôr estes exercícios na fila", "primary", function () {
       var itens = lerResposta(fResp.value);
-      if (!itens.length) { g.msg = "Não encontrei exercícios na resposta. Cola as linhas que o Gemini devolveu."; msg.textContent = g.msg; fResp.focus(); return; }
+      if (!itens.length) { g.msg = "Não encontrei exercícios na resposta. Cola as linhas que a IA devolveu."; msg.textContent = g.msg; fResp.focus(); return; }
       if (document.activeElement) document.activeElement.blur();
       var base = maxOrdem() + 1;
       UI.gemini = null;
@@ -279,7 +293,7 @@
           });
         });
       });
-    }), h("span", { class: "hint" }, "Confirma no Gemini as citações de cada exercício antes de colar.")));
+    }), h("span", { class: "hint" }, "Confirma as páginas de cada exercício antes de colar.")));
     return box;
   }
 
@@ -428,7 +442,7 @@
     }
     if (!prox2.length && feitos.length < N) {
       sec2.append(h("div", { class: "empty" }, "Não há exercícios na fila de " + cads.map(function (x) { return cad(x).sigla; }).join(" e ") + ". ",
-        h("a", { href: "#fila", on: { click: function () { UI.gemini = { cid: cads[0] }; } } }, "Pedir exercícios ao Gemini")));
+        h("a", { href: "#fila", on: { click: function () { UI.gemini = { cid: cads[0] }; } } }, "Pedir exercícios à IA")));
     }
   }
 
@@ -483,7 +497,7 @@
         h("h2", { style: "color:" + corDe(c) }, c.sigla, h("span", { class: "muted sub" }, " · " + c.nome)),
         h("span", { class: "hint mono" }, plural(p.length, "na fila", "na fila"))));
       if (UI.gemini && UI.gemini.cid === c.id) sec.append(painelGemini(c));
-      else sec.append(h("div", { class: "row" }, botao("Pedir exercícios ao Gemini", "", function () { UI.gemini = { cid: c.id }; render(); })));
+      else sec.append(h("div", { class: "row" }, botao("Pedir exercícios à IA", "", function () { UI.gemini = { cid: c.id }; render(); })));
       var lista = h("div", { class: "list" });
       if (!p.length) lista.append(h("div", { class: "empty" }, "Fila vazia."));
       p.forEach(function (t, idx) {
