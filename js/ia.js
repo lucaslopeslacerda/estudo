@@ -11,17 +11,26 @@
 
   var FORNECEDORES = {
     gemini: {
-      nome: "Gemini (Google)", modelo: "gemini-2.5-flash", gratis: true,
+      nome: "Gemini (Google)", modelo: "gemini-3.8-flash", gratis: true, api: "gemini",
+      modelos: ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
       chaveUrl: "https://aistudio.google.com/apikey", chavePh: "AIza…",
-      nota: "Gratuito, sem cartão. No plano gratuito a Google pode usar o que envias para melhorar os produtos dela."
+      nota: "Gratuito, sem cartão, com limites diários. No plano gratuito a Google pode usar o que envias para melhorar os produtos dela."
+    },
+    geminipago: {
+      nome: "Gemini (Google)", modelo: "gemini-4-argon", gratis: false, api: "gemini",
+      modelos: ["gemini-4-argon", "gemini-3.8-flash"],
+      chaveUrl: "https://aistudio.google.com/apikey", chavePh: "AIza…",
+      nota: "Chave de um projeto do Google AI Studio com faturação ativa (Configurar faturação no AI Studio). Pagas por utilização, tens limites maiores e acesso aos modelos mais fortes. Podes usar a mesma chave do gratuito depois de ativares a faturação."
     },
     claude: {
-      nome: "Claude (Anthropic)", modelo: "claude-sonnet-5-5", gratis: false,
+      nome: "Claude (Anthropic)", modelo: "claude-sonnet-5-5", gratis: false, api: "claude",
+      modelos: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
       chaveUrl: "https://console.anthropic.com/settings/keys", chavePh: "sk-ant-…",
       nota: "Pago por utilização na consola da Anthropic (é preciso carregar crédito). A subscrição do Claude.ai não inclui a API."
     },
     openai: {
-      nome: "ChatGPT (OpenAI)", modelo: "gpt-5-mini", gratis: false,
+      nome: "ChatGPT (OpenAI)", modelo: "gpt-5-mini", gratis: false, api: "openai",
+      modelos: [],
       chaveUrl: "https://platform.openai.com/api-keys", chavePh: "sk-…",
       nota: "Pago por utilização na plataforma da OpenAI (é preciso carregar crédito). A subscrição do ChatGPT não inclui a API."
     }
@@ -34,9 +43,10 @@
     // migração: chave Gemini antiga do site de Matemática
     try {
       if (!c.chaves.gemini && localStorage.getItem("geminiChave")) c.chaves.gemini = localStorage.getItem("geminiChave");
-      if (!c.modelos.gemini && localStorage.getItem("geminiModelo")) c.modelos.gemini = localStorage.getItem("geminiModelo");
+      var mAntigo = localStorage.getItem("geminiModelo");
+      if (!c.modelos.gemini && mAntigo && !/^gemini-2\./.test(mAntigo)) c.modelos.gemini = mAntigo;
     } catch (e) {}
-    if (!FORNECEDORES[c.fornecedor]) c.fornecedor = c.chaves.gemini ? "gemini" : (c.chaves.claude ? "claude" : (c.chaves.openai ? "openai" : "gemini"));
+    if (!FORNECEDORES[c.fornecedor]) c.fornecedor = c.chaves.gemini ? "gemini" : (c.chaves.geminipago ? "geminipago" : (c.chaves.claude ? "claude" : (c.chaves.openai ? "openai" : "gemini")));
     return c;
   }
   function gravar(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
@@ -63,8 +73,9 @@
   async function lerJson(r) { var t = await r.text(); try { return JSON.parse(t); } catch (e) { return { message: t.slice(0, 300) }; } }
 
   /* ---------- Gemini ---------- */
-  async function gemini(o) {
-    var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelo("gemini")) + ":generateContent";
+  async function gemini(o, f) {
+    f = f || "gemini";
+    var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelo(f)) + ":generateContent";
     var corpo = {
       contents: o.mensagens.map(function (m) {
         return { role: m.role === "assistant" ? "model" : "user", parts: partes(m.conteudo).map(function (p) {
@@ -77,7 +88,7 @@
     };
     if (o.sistema) corpo.systemInstruction = { parts: [{ text: o.sistema }] };
     if (o.json) corpo.generationConfig.responseMimeType = "application/json";
-    var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": chave("gemini") }, body: JSON.stringify(corpo) });
+    var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": chave(f) }, body: JSON.stringify(corpo) });
     var d = await lerJson(r);
     if (!r.ok) throw erroHttp("Gemini", r, d);
     var c = d.candidates && d.candidates[0];
@@ -143,7 +154,7 @@
     if (!chave(f)) { var e = new Error("Falta a chave do " + FORNECEDORES[f].nome + ". Cola-a em Definições."); e.semChave = true; throw e; }
     o = Object.assign({ mensagens: [] }, o);
     if (!o.mensagens.length && o.prompt) o.mensagens = [{ role: "user", conteudo: o.prompt }];
-    try { return await IMPL[f](o); }
+    try { return await IMPL[FORNECEDORES[f].api](o, f); }
     catch (err) {
       if (err instanceof TypeError) throw new Error("Não foi possível contactar o " + FORNECEDORES[f].nome + ". Confirma a ligação à internet.");
       throw err;
@@ -249,12 +260,12 @@
     function opc(f) { return '<option value="' + f + '"' + (c.fornecedor === f ? " selected" : "") + ">" + FORNECEDORES[f].nome + (FORNECEDORES[f].gratis ? " — gratuito" : " — pago") + "</option>"; }
     el.innerHTML =
       '<div class="ia-def">' +
-      '<label class="ia-def-l" for="ia-forn">Usar</label><select id="ia-forn">' + opc("gemini") + opc("claude") + opc("openai") + "</select>" +
+      '<label class="ia-def-l" for="ia-forn">Usar</label><select id="ia-forn">' + opc("gemini") + opc("geminipago") + opc("claude") + opc("openai") + "</select>" +
       '<p class="ia-def-nota" id="ia-nota"></p>' +
       '<label class="ia-def-l" for="ia-chave">Chave da API</label>' +
       '<input id="ia-chave" type="password" autocomplete="off" spellcheck="false">' +
       '<p class="ia-def-nota"><a id="ia-link" target="_blank" rel="noopener">Criar uma chave ↗</a> · Fica guardada só neste aparelho. Cada fornecedor guarda a sua chave: podes trocar quando quiseres.</p>' +
-      '<label class="ia-def-l" for="ia-modelo">Modelo</label><input id="ia-modelo" autocomplete="off" spellcheck="false">' +
+      '<label class="ia-def-l" for="ia-modelo">Modelo</label><input id="ia-modelo" list="ia-modelos" autocomplete="off" spellcheck="false"><datalist id="ia-modelos"></datalist>' +
       '<p class="ia-def-nota">Se o fornecedor mudar o nome dos modelos, troca aqui. Vazio = o modelo indicado.</p>' +
       '<div class="ia-def-botoes"><button type="button" id="ia-guardar">Guardar</button><button type="button" id="ia-testar">Testar ligação</button></div>' +
       '<p class="ia-def-msg" id="ia-msg" role="status"></p></div>';
@@ -267,6 +278,7 @@
       $("#ia-modelo").placeholder = F.modelo;
       $("#ia-modelo").value = cc.modelos[f] || "";
       $("#ia-link").href = F.chaveUrl;
+      $("#ia-modelos").innerHTML = (F.modelos || []).map(function (m) { return '<option value="' + m + '">'; }).join("");
     }
     function guardar() {
       var cc = ler(), f = $("#ia-forn").value;
