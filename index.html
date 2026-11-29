@@ -17,6 +17,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -37,6 +40,7 @@
     <a href="#fila" data-view="fila">Fila</a>
     <a href="#revisoes" data-view="revisoes">Revisões</a>
     <a href="#plano" data-view="plano">Plano</a>
+    <a href="#ia" data-view="ia">Assistente</a>
     <a href="#definicoes" data-view="definicoes">Definições</a>
   </nav>
 
@@ -113,6 +117,9 @@
     </section>
   </main>
 
+  <!-- ASSISTENTE: preenchido pelo assistente.js -->
+  <main id="v-ia" class="view" hidden></main>
+
   <!-- DEFINIÇÕES -->
   <main id="v-definicoes" class="view" hidden>
     <section class="card">
@@ -141,6 +148,12 @@
       </div>
     </section>
 
+    <section class="card">
+      <h2>Inteligência artificial (separador Assistente)</h2>
+      <p class="hint">Escolhe a IA e cola a chave. O Gemini é gratuito; o Claude e o ChatGPT cobram por utilização (a subscrição do Claude.ai ou do ChatGPT não inclui a API). A chave fica só neste aparelho: cola-a também no iPad.</p>
+      <div id="ia-def"></div>
+    </section>
+
     <section class="card" id="instalar-ios" hidden>
       <h2>Instalar no iPad</h2>
       <p>No Safari, carrega em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>. Assim abre como uma app, funciona sem internet e o Safari não apaga os dados ao fim de 7 dias sem uso.</p>
@@ -164,6 +177,7 @@
         <li><b>Feito + revisão:</b> usa-o nos exercícios típicos de cada tema. Esse exercício volta mais tarde como revisão, cada vez mais espaçado se o conseguires fazer.</li>
         <li><b>Pedir exercícios ao Gemini:</b> na Fila, escreves o tema, a app copia o guião e abre o notebook da cadeira. Colas o guião no Gemini, copias a resposta e colas de volta: cada linha vira um exercício com a página já preenchida.</li>
         <li><b>Adiar:</b> se não tiveres o material contigo, o exercício vai para o fim da fila e aparece o seguinte.</li>
+        <li><b>Assistente:</b> em <i>Programa</i> ficam os temas de cada cadeira e o ritmo até ao teste; em <i>Conversa</i> perguntas o que fazer; em <i>Material</i> transformas apontamentos e slides em guias, cartões, quizzes e exercícios para a fila; em <i>Tutor</i> estudas um tema com um professor que te faz perguntas em vez de dar respostas.</li>
         <li><b>Regra:</b> organizar nunca deve levar mais de 5 minutos por semana.</li>
       </ol>
     </section>
@@ -173,7 +187,9 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/store.js"></script>
+<script src="js/ia.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/assistente.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

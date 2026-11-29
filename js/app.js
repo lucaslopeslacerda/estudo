@@ -8,7 +8,7 @@
   var ESCADA = [2, 7, 21, 45, 90, 180]; // dias até à próxima revisão, por nível
   var FALHOU_DIAS = 2;
   var CORES = ["c1", "c2", "c3", "c4", "c5", "c6"];
-  var VISTAS = ["hoje", "fila", "revisoes", "plano", "definicoes"];
+  var VISTAS = ["hoje", "fila", "revisoes", "plano", "ia", "definicoes"];
 
   /* ---------- dados iniciais (o plano combinado) ---------- */
   function semente() {
@@ -298,6 +298,7 @@
     if (v === "fila") renderFila();
     if (v === "revisoes") renderRevisoes();
     if (v === "plano") renderPlano();
+    if (v === "ia" && window.Assistente) window.Assistente.render(API);
     if (v === "definicoes") renderDefinicoes();
     renderSelects();
   }
@@ -698,6 +699,7 @@
         .then(function () { btn.disabled = false; render(); });
     });
     $("#sync-agora").addEventListener("click", function () { Sync.agora(); });
+    if (window.IA) IA.montarDefinicoes($("#ia-def"), function () { if (vistaAtual() === "ia") render(); });
     $("#sync-desligar").addEventListener("click", function () {
       var b = $("#sync-desligar");
       if (b.dataset.armado) { Sync.desligar(); delete b.dataset.armado; b.textContent = "Desligar"; render(); return; }
@@ -738,6 +740,17 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- API para o separador Assistente (js/assistente.js) ---------- */
+  var API = {
+    h: h, $: $, Store: Store, hoje: hoje, uid: uid, render: render, acao: acao, toast: mostrarToast, botao: botao, botaoApagar: botaoApagar,
+    ativas: ativas, cad: cad, chip: chip, corDe: corDe, plural: plural, maxOrdem: maxOrdem, cadeirasDoDia: cadeirasDoDia,
+    diaSemana: diaSemana, DIAS: DIAS, pendentes: pendentes, devidas: devidas, somarDias: somarDias, diff: diff, curta: curta, copiar: copiar,
+    pedirExercicios: function (cid, tema) {
+      UI.gemini = { cid: cid, tema: tema || "" };
+      if (vistaAtual() === "fila") render(); else location.hash = "#fila";
+    }
+  };
+
   /* ---------- arranque ---------- */
   Store.init(semente);
   Store.aoMudar(function (origem) { if (origem === "local") Sync.agendar(); render(); });
@@ -760,5 +773,5 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 
-  window.__painel = { Store: Store, hoje: hoje, render: render, lerResposta: lerResposta, guiao: guiao }; // para testes
+  window.__painel = { Store: Store, hoje: hoje, render: render, lerResposta: lerResposta, guiao: guiao, API: API }; // para testes
 })();

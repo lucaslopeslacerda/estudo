@@ -1,6 +1,6 @@
 /* Armazenamento local + junção (merge) entre aparelhos.
  *
- * Estado: { v, cadeiras:{id:item}, tarefas:{id:item}, revisoes:{id:item}, plano:{...,u} }
+ * Estado: { v, cadeiras, tarefas, revisoes, temas, materiais, tutor (cada um {id:item}), plano:{...,u} }
  * Cada item tem `u` (instante da última alteração, em ms). Um item apagado fica
  * como { id, del:true, u } (lápide) para que a junção saiba que foi apagado.
  * Na junção ganha sempre a versão com o `u` mais recente.
@@ -8,7 +8,7 @@
 (function (global) {
   "use strict";
   var KEY = "painel-estudo:v1";
-  var COLS = ["cadeiras", "tarefas", "revisoes"];
+  var COLS = ["cadeiras", "tarefas", "revisoes", "temas", "materiais", "tutor"];
   var LAPIDE_DIAS = 120;
 
   var state = null;
@@ -24,7 +24,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function vazio() {
-    return { v: 1, cadeiras: {}, tarefas: {}, revisoes: {}, plano: null };
+    return { v: 1, cadeiras: {}, tarefas: {}, revisoes: {}, temas: {}, materiais: {}, tutor: {}, plano: null };
   }
 
   function normalizar(s) {
