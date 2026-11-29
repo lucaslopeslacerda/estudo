@@ -1,6 +1,6 @@
 /* Funcionamento offline. Rede primeiro (vês sempre a versão mais recente quando há internet);
  * sem internet, usa a última cópia guardada. Ao alterar ficheiros, sobe o número em CACHE. */
-var CACHE = "painel-estudo-v2";
+var CACHE = "painel-estudo-v3";
 var BASE = ["./", "index.html", "css/style.css", "js/store.js", "js/ia.js", "js/sync.js", "js/faster.js", "js/assistente.js", "js/app.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
@@ -15,7 +15,7 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method !== "GET" || new URL(r.url).origin !== self.location.origin) return; // IA, gist e CDNs vão sempre à rede
-  e.respondWith(fetch(r).then(function (res) {
+  e.respondWith(fetch(r, { cache: "no-cache" }).then(function (res) {
     if (res && res.ok) { var copia = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, copia); }); }
     return res;
   }).catch(function () {

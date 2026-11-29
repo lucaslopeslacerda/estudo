@@ -803,7 +803,7 @@
 
   // pede ao browser para não apagar os dados
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (r) { r.update(); }).catch(function () {});
 
   window.__painel = { Store: Store, hoje: hoje, render: render, lerResposta: lerResposta, guiao: guiao, API: API }; // para testes
 })();

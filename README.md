@@ -48,7 +48,7 @@ icons/                ícones
 Settings → Pages → Source: *Deploy from a branch* → Branch: `main` / `(root)` → Save.
 Fica em `https://lucaslopeslacerda.github.io/estudo/`.
 
-Depois de alterar ficheiros, sobe o número em `CACHE` no `sw.js` para os aparelhos instalados receberem a versão nova.
+Depois de alterar ficheiros, sobe o número em `CACHE` no `sw.js` e o `?v=` dos ficheiros no `index.html` (e o texto da versão em Definições), para os aparelhos receberem logo a versão nova.
 
 ## Pedir exercícios ao Gemini Notebook
 
