@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=2026-11-29.6">
+<link rel="stylesheet" href="css/style.css?v=2026-11-29.8">
 </head>
 <body>
 <div class="app">
@@ -138,7 +138,13 @@
 
   <!-- DEFINIÇÕES -->
   <!-- LEARN TO LEARN: factos dos investigadores (estático) -->
-  <main id="v-learn" class="view learn" hidden>
+  <main id="v-learn" class="view" hidden>
+    <div class="learn-tabs" role="tablist" aria-label="Learn to Learn">
+      <button type="button" role="tab" class="learn-tab" data-tab="todos" aria-selected="true">Todos os investigadores</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="bjork" aria-selected="false">Os Bjork</button>
+      <button type="button" role="tab" class="learn-tab" data-tab="oakley" aria-selected="false">Oakley, Sejnowski e McConville</button>
+    </div>
+    <div id="learn-todos" class="learn">
     <p class="hint small">A referência de cada investigador está no fim do cartão.</p>
 
     <section class="card">
@@ -262,10 +268,233 @@
         <li>Sentir que está a correr bem engana: o estudo eficaz parece mais difícil.</li>
       </ol>
     </section>
+    </div>
+    <div id="learn-bjork" class="learn" hidden>
+      <section class="card">
+        <div class="learn-head"><h2>Quem são</h2><span class="chip">UCLA · Bjork Learning and Forgetting Lab</span></div>
+        <ul>
+          <li><b>Robert A. Bjork</b> e <b>Elizabeth Ligon Bjork</b>, psicólogos cognitivos da Universidade da Califórnia em Los Angeles (UCLA), casados e colegas de investigação há décadas.</li>
+          <li>Estudam a memória, a aprendizagem, a <b>metacognição</b> (o que pensamos sobre a nossa própria aprendizagem) e a relação entre <b>esquecer e aprender</b>.</li>
+          <li><b>Como começou</b>, nas palavras deles:
+            <ul>
+              <li><b>Elizabeth:</b> alunos que lhe diziam no gabinete o quanto tinham estudado e que, mesmo assim, tinham tido má nota.</li>
+              <li><b>Robert:</b> desde a pós-graduação queria perceber porque é que provocar esquecimento melhora a aprendizagem seguinte. A experiência como professor e treinador desportivo aumentou-lhe o interesse.</li>
+            </ul>
+          </li>
+          <li>Robert Bjork criou o termo <b>"dificuldades desejáveis"</b> em 1994. Com Elizabeth, propôs a <b>Nova Teoria do Desuso</b> em 1992.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>1. A teoria: duas forças da memória</h2><span class="chip">Nova Teoria do Desuso (1992)</span></div>
+        <ul>
+          <li>Cada memória tem duas forças:
+            <ul>
+              <li><b>Força de armazenamento</b>: quão bem algo está aprendido, ou seja, quão ligado está ao resto do que sabes.</li>
+              <li><b>Força de recuperação</b>: quão fácil é chegar a isso agora, com as pistas que tens.</li>
+            </ul>
+          </li>
+          <li>O que consegues recordar <b>neste momento</b> depende só da força de recuperação. A força de armazenamento não se vê: só se nota em como esqueces mais devagar e reaprendes mais depressa.</li>
+          <li>A <b>capacidade de guardar é praticamente ilimitada</b>. A de recuperar é que é limitada: as memórias competem entre si.</li>
+          <li>Esquecer não apaga o que está guardado. Perde-se o acesso, e o armazenamento continua lá.</li>
+          <li><b>Quanto mais difícil for recuperar algo (e mesmo assim conseguires), maior o ganho para a memória.</b> Recordar o que está "na ponta da língua" vale mais do que recordar o que viste há 5 minutos.</li>
+          <li>Por isso <b>esquecer é amigo da aprendizagem</b>: deixar esquecer um pouco antes de rever faz a revisão render mais.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>2. Desempenho não é aprendizagem</h2></div>
+        <ul>
+          <li><b>Desempenho</b> é o que fazes durante o estudo e pode medir-se na hora. <b>Aprendizagem</b> é a mudança duradoura e só se mede <b>depois de algum tempo</b>.</li>
+          <li>Condições que aumentam o desempenho no momento (reler, repetir seguido, um tema de cada vez) muitas vezes aprendem-se pior.</li>
+          <li>Condições que baixam o desempenho no momento (espaçar, intercalar, testar-se) muitas vezes aprendem-se melhor.</li>
+          <li>Quem julga a aprendizagem pelo desempenho do momento engana-se duas vezes: acha que aprendeu quando não aprendeu, e <b>prefere os métodos piores</b>.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>3. Ilusões de competência</h2><span class="chip">Metacognição</span></div>
+        <ul>
+          <li>Os alunos avaliam o que sabem pela <b>fluência</b>, a sensação de que algo é fácil e familiar. A fluência vem muitas vezes de ter visto aquilo há pouco tempo, não de o saber.</li>
+          <li>O erro costuma ser para cima: as pessoas acham que sabem mais do que sabem (<b>excesso de confiança</b>).</li>
+          <li>Na experiência dos quadros (Kornell e Bjork, 2008), aprender estilos de pintores com quadros <b>misturados</b> deu melhores resultados do que ver um pintor de cada vez, com um efeito grande. Mesmo assim, perto de <b>80% dos participantes</b> acharam que um de cada vez tinha sido igual ou melhor.</li>
+          <li>Mesmo quando lhes disseram que "90% das pessoas aprendem melhor misturando", a maioria respondeu que eles próprios eram dos 10% (Yan, Bjork e Bjork, 2016).</li>
+          <li>Estas ilusões são <b>difíceis de corrigir</b>: saber que existem não chega, porque a sensação durante o estudo continua a enganar.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>4. As dificuldades desejáveis</h2><span class="chip">Bjork (1994)</span></div>
+        <p class="hint small">Tornam o estudo mais lento e desconfortável, e aumentam a memória a longo prazo e a capacidade de aplicar a problemas novos.</p>
+        <ul>
+          <li><b>Espaçar</b>: estudar o mesmo tema em sessões separadas por dias, em vez de tudo de seguida. O intervalo deixa esquecer um pouco e a revisão rende mais.</li>
+          <li><b>Intercalar</b>: misturar tipos de exercícios ou temas em vez de fazer blocos de um só tipo. Obriga a escolher <i>qual</i> método usar, e é isso que o teste pede.</li>
+          <li><b>Testar-se</b>: ir buscar a resposta à memória, em vez de a reler. Cada recuperação conseguida fortalece a memória, e não serve só para medir o que sabes.</li>
+          <li><b>Gerar</b>: produzir a resposta, a explicação ou o passo seguinte, em vez de o ler já feito.</li>
+          <li><b>Tentar antes de aprender (pré-teste)</b>:
+            <ul>
+              <li>Tentar responder antes de ver a matéria ajuda, <b>mesmo quando erras</b>, desde que depois vejas a resposta certa.</li>
+              <li>Na experiência de Kornell, Hays e Bjork (2009), 8 segundos a tentar adivinhar mais 5 segundos a estudar deram melhor memória do que 13 segundos só a estudar, cerca de 10% melhor, mesmo dias depois.</li>
+              <li>Outras equipas repetiram o resultado, e os pré-testes também ajudam a aprender conceitos (Sana et al., 2020).</li>
+            </ul>
+          </li>
+          <li><b>Variar as condições</b>: mudar o tipo de problema, os valores, o sítio ou a forma como a matéria aparece. O conhecimento fica menos preso a um único contexto.</li>
+          <li><b>Não ter ajuda a cada passo</b>: feedback ou ajuda constantes durante o treino melhoram o momento, mas tornam a pessoa dependente deles (Schmidt e Bjork, 1992).</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>5. A palavra "desejável" é importante</h2></div>
+        <ul>
+          <li><b>Muitas dificuldades são simplesmente más</b>, na altura e depois. Nem tudo o que custa ensina.</li>
+          <li>Uma dificuldade só é desejável se a <b>conseguires vencer</b> com o que já sabes e as pistas que tens. Se não tens as bases para lhe responder, torna-se indesejável.</li>
+          <li>Exemplo: letra difícil de ler (texto desfocado, letra estranha) parecia ajudar a memória em alguns estudos, mas os Bjork mostraram que esse efeito é frágil e muitas vezes não aparece. <b>É uma dificuldade, não uma dificuldade desejável.</b></li>
+          <li>As dificuldades desejáveis funcionam porque obrigam o cérebro a fazer o mesmo tipo de trabalho que vai precisar de fazer no teste e no mundo real.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>6. Técnicas para aplicar</h2><span class="chip">Engenharia</span></div>
+        <ol>
+          <li><b>Antes de abrir a sebenta</b>, tenta resolver um exercício do tema, mesmo sem saber (pré-teste). Depois estuda a resolução.</li>
+          <li><b>Exercícios em vez de reler.</b> Fecha os apontamentos e resolve com o formulário, como no teste. Só no fim vês a resolução.</li>
+          <li><b>Revê só quando já esqueceste um pouco</b>: 1 dia, 3 dias, 1 semana, 2 semanas. Rever no próprio dia rende pouco.</li>
+          <li><b>Mistura exercícios</b> de temas diferentes na mesma sessão (por exemplo: tensões nos nós, Thévenin, divisor de corrente) para treinares a escolha do método.</li>
+          <li><b>Muda os números e o enunciado</b>: se só sabes resolver aquele exercício com aqueles valores, ainda não aprendeste o método.</li>
+          <li><b>Explica de memória</b> (método Feynman) em vez de reler a teoria.</li>
+          <li><b>Pede ajuda tarde</b>: tenta sozinho até encalhar a sério; depois uma pista, não a resolução.</li>
+          <li><b>Mede-te com atraso</b>: o teste real da sessão de hoje é se consegues resolver daqui a uma semana, não se correu bem hoje.</li>
+          <li><b>Desconfia da sensação</b>: se a sessão foi fácil e confortável, provavelmente aprendeste pouco. Se custou e erraste alguns, estudaste bem.</li>
+          <li><b>Ajusta a dificuldade</b>: se não consegues sequer começar um exercício, recua um passo (um exemplo resolvido ou a base em falta) em vez de sofrer sem avançar.</li>
+        </ol>
+      </section>
+
+      <section class="card learn-acordo">
+        <h2>Em resumo</h2>
+        <ul>
+          <li>Esquecer um pouco não é falhar: é o que faz a revisão seguinte valer a pena.</li>
+          <li>O que custa e dá frutos depois vale mais do que o que corre bem na hora.</li>
+          <li>A sensação de "já sei" não serve para medir o que sabes. O que serve é resolver sem ajuda, dias depois.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Referências principais</h2>
+        <ul class="small">
+          <li>Bjork, R. A. &amp; Bjork, E. L. (1992). <i>A new theory of disuse and an old theory of stimulus fluctuation.</i></li>
+          <li>Bjork, R. A. (1994). <i>Memory and metamemory considerations in the training of human beings.</i></li>
+          <li>Bjork, R. A. (1999). <i>Assessing our own competence: Heuristics and illusions.</i></li>
+          <li>Schmidt, R. A. &amp; Bjork, R. A. (1992). <i>New conceptualizations of practice.</i> Psychological Science.</li>
+          <li>Kornell, N. &amp; Bjork, R. A. (2008). <i>Learning concepts and categories: Is spacing the "enemy of induction"?</i> Psychological Science.</li>
+          <li>Kornell, N., Hays, M. J. &amp; Bjork, R. A. (2009). <i>Unsuccessful retrieval attempts enhance subsequent learning.</i> JEP: LMC.</li>
+          <li>Bjork, E. L. &amp; Bjork, R. A. (2011). <i>Making things hard on yourself, but in a good way.</i></li>
+          <li>Yue, C. L., Castel, A. D. &amp; Bjork, R. A. (2013). <i>When disfluency is — and is not — a desirable difficulty.</i></li>
+          <li>Soderstrom, N. C. &amp; Bjork, R. A. (2015). <i>Learning versus performance: An integrative review.</i></li>
+          <li>Yan, V. X., Bjork, E. L. &amp; Bjork, R. A. (2016). <i>On the difficulty of mending metacognitive illusions.</i> JEP: General.</li>
+          <li>Bjork, R. A. &amp; Bjork, E. L. (2019). <i>Forgetting as a friend of learning.</i> Advances in Physiology Education.</li>
+          <li>Bjork, R. A. &amp; Bjork, E. L. (2020). <i>Desirable difficulties in theory and practice.</i> JARMAC.</li>
+          <li>Sana, F., Yan, V. X., Clark, C. M., Bjork, E. L. &amp; Bjork, R. A. (2020). <i>Improving conceptual learning via pretests.</i></li>
+        </ul>
+      </section>
+    </div>
+    <div id="learn-oakley" class="learn" hidden>
+      <section class="card">
+        <div class="learn-head"><h2>Quem são</h2><span class="chip">Neurociência · Psicologia cognitiva · Aprendizagem aplicada</span></div>
+        <ul>
+          <li><b>Barbara Oakley</b>: professora de engenharia na Oakland University (Michigan). Foi fraca a matemática na juventude e voltou a aprender já adulta. Escreveu <i>A Mind for Numbers</i> (2014).</li>
+          <li><b>Terrence Sejnowski</b>: neurocientista computacional, professor no Salk Institute e na Universidade da Califórnia em San Diego (UCSD).
+            <ul>
+              <li>Inventou com Geoffrey Hinton a <b>máquina de Boltzmann</b> (1985), um dos primeiros algoritmos de aprendizagem em redes neuronais com várias camadas.</li>
+              <li>Criou o NETtalk, uma rede neuronal que aprendia a ler texto em voz alta.</li>
+            </ul>
+          </li>
+          <li><b>Alistair McConville</b>: professor britânico, diretor de Aprendizagem e Inovação e subdiretor da Bedales School (Inglaterra). Adaptou a investigação à linguagem e à realidade dos alunos.</li>
+          <li>Oakley e Sejnowski criaram o curso online <b>"Learning How to Learn"</b> (Coursera), com mais de 2 milhões de alunos em 200 países. Foi gravado na cave de Oakley com cerca de 5000 dólares.</li>
+          <li>Os três escreveram juntos <i>Learning How to Learn: How to Succeed in School Without Spending All Your Time Studying</i> (2018), considerado um dos 10 melhores livros de educação de 2018 pela TES.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>Barbara Oakley: como o cérebro aprende</h2></div>
+        <ul>
+          <li><b>Dois modos de pensar</b>:
+            <ul>
+              <li><b>focado</b>: concentração intensa, usa caminhos que já conheces;</li>
+              <li><b>difuso</b>: mente solta, a descansar ou a fazer outra coisa, faz ligações novas e mais distantes.</li>
+            </ul>
+          </li>
+          <li>Os problemas difíceis precisam dos dois. Quando encalhas, insistir no modo focado prende-te ao caminho errado. Uma pausa (andar, duche, dormir) deixa o modo difuso trabalhar, e depois voltas ao problema.</li>
+          <li><b>Chunks</b>: um procedimento praticado até ser automático torna-se um "bloco" que ocupa pouca memória de trabalho. Formam-se com <b>atenção total</b>, compreensão do essencial e <b>prática</b> até sair sem pensar.</li>
+          <li>Perceber uma resolução não chega para criar o chunk. É preciso fazê-la tu, várias vezes e em dias diferentes.</li>
+          <li><b>Ilusão de competência</b>: reler, sublinhar e ver a resolução dão a sensação de saber. O teste verdadeiro é recordar ou resolver sem olhar.</li>
+          <li><b>Procrastinação</b>: começa com o desconforto de pensar numa tarefa de que não se gosta. Ao começar, o desconforto costuma desaparecer em poucos minutos. Por isso, o foco deve estar no <b>processo</b> (sessões curtas e regulares), não no <b>produto</b> ("acabar o capítulo").</li>
+          <li><b>Técnica Pomodoro</b>: 25 minutos de foco sem distrações, seguidos de uma pausa curta. Serve para começar e para alternar entre os dois modos.</li>
+          <li><b>Comece pelo difícil, salte para o fácil</b> nos testes: começa por um problema difícil, e se encalhares passa a um fácil. O modo difuso continua a trabalhar no difícil.</li>
+          <li>Nota sobre a prova: "focado e difuso" é uma forma simplificada de explicar o cérebro, não uma descoberta experimental própria. As técnicas (recordar, espaçar, intercalar, dormir) vêm da investigação de outros e estão bem apoiadas.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>Terrence Sejnowski: a base neurocientífica</h2></div>
+        <ul>
+          <li>Estuda como os sinais elétricos do cérebro guardam a informação que forma um pensamento ou uma memória, através de <b>modelos de computador</b> do cérebro.</li>
+          <li><b>Sono e consolidação</b>:
+            <ul>
+              <li>A passagem das memórias do hipocampo para o córtex acontece durante o sono.</li>
+              <li>Os <b>fusos do sono</b> (ondas do sono leve, não-REM) estão ligados a essa consolidação: quanto mais fusos durante a noite, mais se recorda no dia seguinte.</li>
+              <li>O laboratório dele criou um modelo de como as memórias são consolidadas no sono: umas fortalecem-se, outras menos importantes perdem-se.</li>
+            </ul>
+          </li>
+          <li><b>Exercício físico</b>: favorece o nascimento de neurónios novos no <b>hipocampo</b>, a zona essencial para formar memórias de longo prazo. É um dos conselhos práticos do curso.</li>
+          <li><b>Novidade e atenção</b>: descobriu o papel dos <b>astrócitos</b> (um tipo de célula do cérebro) na produção de ondas cerebrais que permitem reconhecer algo como novo. Quando bloqueou essas células, ratos deixaram de prestar mais atenção a objetos novos.</li>
+          <li><b>Aprendizagem nas redes neuronais</b>: as redes artificiais e o cérebro aprendem ajustando ligações a partir do <b>erro</b>, com muitos exemplos e prática. É a mesma ideia do feedback do erro de Dehaene.</li>
+          <li>Os conselhos que defende juntam três coisas: dormir para consolidar, exercício para criar neurónios novos, e prática ativa com recordação em vez de releitura.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="learn-head"><h2>Alistair McConville: da investigação à sala de aula</h2></div>
+        <ul>
+          <li>Adaptou os conteúdos do curso para alunos dos 10 aos 15 anos, com linguagem e exemplos acessíveis.</li>
+          <li>A crítica da TES ao livro destaca que explica de forma simples <b>porque é que a prática e a repetição importam</b> e como, a longo prazo, tornam a aprendizagem mais fácil.</li>
+          <li>Testou o que aconteceria se uma escola aplicasse <b>toda</b> a investigação sobre aprendizagem: a escola ficaria muito diferente, e nem tudo seria praticável.</li>
+          <li>Pede <b>cautela</b> em transformar teorias (como a da carga cognitiva) em regras rígidas impostas a professores. A investigação deve informar o ensino, não substituir o juízo de quem ensina.</li>
+          <li>Ideia central: as técnicas funcionam melhor quando o aluno <b>percebe porquê</b> (como funciona o cérebro), e não apenas quando lhe dizem o que fazer.</li>
+        </ul>
+      </section>
+
+      <section class="card learn-acordo">
+        <h2>As técnicas do livro e do curso</h2>
+        <ol>
+          <li><b>Recordar</b> em vez de reler: fecha o livro e escreve ou diz o que te lembras.</li>
+          <li><b>Pomodoro</b>: 25 minutos de foco, telemóvel longe, seguidos de uma pausa.</li>
+          <li><b>Alterna</b> entre foco e pausa quando encalhares.</li>
+          <li><b>Pratica até ser automático</b> (chunks), em dias diferentes.</li>
+          <li><b>Espaça</b> a prática: um pouco todos os dias em vez de muito num só dia.</li>
+          <li><b>Intercala</b> tipos de problemas.</li>
+          <li><b>Faz exercício físico.</b></li>
+          <li><b>Dorme bem</b>, sobretudo antes de um teste.</li>
+          <li><b>Explica a alguém</b> (ou a ti próprio) para detetares falhas.</li>
+          <li>Nos testes: <b>começa pelo difícil e salta para o fácil</b> se encalhares.</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>Referências principais</h2>
+        <ul class="small">
+          <li>Oakley, B. (2014). <i>A Mind for Numbers: How to Excel at Math and Science.</i></li>
+          <li>Oakley, B. &amp; Sejnowski, T. — curso <i>Learning How to Learn</i> (Coursera, desde 2014).</li>
+          <li>Oakley, B., Sejnowski, T. &amp; McConville, A. (2018). <i>Learning How to Learn: How to Succeed in School Without Spending All Your Time Studying.</i></li>
+          <li>Oakley, B., Rogowsky, B. &amp; Sejnowski, T. (2021). <i>Uncommon Sense Teaching.</i></li>
+          <li>Ackley, D., Hinton, G. &amp; Sejnowski, T. (1985). <i>A learning algorithm for Boltzmann machines.</i></li>
+          <li>Salk Institute — Computational Neurobiology Laboratory (investigação sobre sono, fusos e consolidação da memória).</li>
+        </ul>
+      </section>
+    </div>
   </main>
 
   <main id="v-definicoes" class="view" hidden>
-    <p class="hint small mono" id="versao">Versão 2026-11-29.6 (Learn to Learn)</p>
+    <p class="hint small mono" id="versao">Versão 2026-11-29.8 (Learn to Learn: Bjork, Oakley)</p>
     <section class="card">
       <h2>Sincronizar entre aparelhos</h2>
       <div id="sync-off">
@@ -331,11 +560,11 @@
 </div><!-- .app -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/store.js?v=2026-11-29.6"></script>
-<script src="js/ia.js?v=2026-11-29.6"></script>
-<script src="js/sync.js?v=2026-11-29.6"></script>
-<script src="js/faster.js?v=2026-11-29.6"></script>
-<script src="js/assistente.js?v=2026-11-29.6"></script>
-<script src="js/app.js?v=2026-11-29.6"></script>
+<script src="js/store.js?v=2026-11-29.8"></script>
+<script src="js/ia.js?v=2026-11-29.8"></script>
+<script src="js/sync.js?v=2026-11-29.8"></script>
+<script src="js/faster.js?v=2026-11-29.8"></script>
+<script src="js/assistente.js?v=2026-11-29.8"></script>
+<script src="js/app.js?v=2026-11-29.8"></script>
 </body>
 </html>

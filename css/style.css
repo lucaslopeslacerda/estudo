@@ -318,3 +318,6 @@ button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .8
 .learn ul, .learn ol { margin: 6px 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
 .learn ul ul { margin-top: 4px; gap: 3px; }
 .learn-acordo { border-color: var(--accent); }
+.learn-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.learn-tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--muted); font-weight: 500; min-height: 40px; }
+.learn-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
