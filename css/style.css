@@ -327,3 +327,8 @@ button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .8
 /* ---------- exercícios misturados ---------- */
 .tema-oculto { font-size: .85rem; color: var(--muted); }
 .tema-oculto summary { cursor: pointer; width: fit-content; }
+.fey-audio { align-items: center; gap: 10px; margin: 4px 0 8px; }
+.fey-audio.a-gravar { padding: 8px 12px; border: 1px solid #d64545; border-radius: 10px; background: #fff4f4; }
+.fey-rec-dot { width: 11px; height: 11px; border-radius: 50%; background: #d64545; animation: fey-pisca 1s infinite; flex: none; }
+.fey-rec-dot.off { background: var(--accent); }
+@keyframes fey-pisca { 50% { opacity: .25; } }

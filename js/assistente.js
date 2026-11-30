@@ -1057,7 +1057,7 @@
     var n = s.rondas.length;
     var prompt = (n ? "Explicações anteriores e falhas já apontadas:\n" + historicoRondas(s) + "\n\n" : "") +
       (pistaMaior ? "O aluno ENCALHOU na última falha apontada e pede uma pista maior. Dá-lhe uma pista mais concreta (uma ideia, uma imagem ou o primeiro passo do raciocínio), mas NÃO a explicação completa; depois pede-lhe que volte a explicar só essa parte.\n" :
-        "VERSÃO " + (n + 1) + " DO ALUNO:\n" + (texto || "(enviou só um esquema em foto)") + (img ? "\n(Em anexo, um esquema desenhado por ele.)" : "") + "\n\n") +
+        "VERSÃO " + (n + 1) + " DO ALUNO" + (f.ultimoAudio ? " (explicada oralmente e transcrita: ignora erros de transcrição e a forma falada; avalia o conteúdo)" : "") + ":\n" + (texto || "(enviou só um esquema em foto)") + (img ? "\n(Em anexo, um esquema desenhado por ele.)" : "") + "\n\n") +
       "Avalia a versão mais recente. Responde só com JSON: {\"veredito\": \"falha\" ou \"pronto\", \"tipo\": \"vago|jargao|sem_mecanismo|causa_invertida|erro|falta_parte\" (só se falha), \"citacao\": \"as palavras EXATAS dele onde está a falha (curto)\", \"pergunta\": \"UMA pergunta que o faça pensar nessa falha, sem dar a resposta\" (ou, se pronto, um elogio concreto e curto), \"fonte\": \"onde ir ver na matéria do aluno (fonte e página) ou null\", \"forte\": \"uma coisa que ele explicou bem, numa frase\", \"notas\": {\"precisao\": 0-5, \"clareza\": 0-5, \"mecanismo\": 0-5, \"exemplos\": 0-5}}";
     try {
       var r = await pedirFey(it, s, prompt, pistaMaior ? null : img);
@@ -1068,7 +1068,8 @@
         var ult = Object.assign({}, nova.rondas[nova.rondas.length - 1]);
         ult.pista = r.pergunta || r.pista || ""; nova.rondas[nova.rondas.length - 1] = ult;
       } else {
-        nova.rondas = atual.rondas.concat([{ texto: texto, img: img ? img.nome : null, r: limparAvaliacao(r) }]);
+        nova.rondas = atual.rondas.concat([{ texto: texto, img: img ? img.nome : null, oral: f.ultimoAudio ? true : undefined, r: limparAvaliacao(r) }]);
+        f.ultimoAudio = 0;
         f.texto = ""; f.imagem = null;
         if (r.veredito === "pronto") nova.fase = "analogia";
       }
@@ -1219,10 +1220,119 @@
       return h("div", { class: "fey-nota" }, h("span", { class: "small" }, k[1]), h("div", { class: "progress" }, h("div", { style: "width:" + (n[k[0]] / 5 * 100) + "%" })), h("span", { class: "mono small" }, String(n[k[0]])));
     }));
   }
-  function entradaTexto(id, rows, placeholder, comFoto) {
+  /* ---------- explicar por áudio ----------
+   * Com chave do Gemini: grava (MediaRecorder), converte para WAV 16 kHz e o Gemini transcreve.
+   * Sem Gemini: ditado ao vivo do browser (SpeechRecognition), se existir. O texto fica editável antes de enviar. */
+  var GRAV = { rec: null, stream: null, partes: [], inicio: 0, timer: null, ditado: null };
+  var MAX_SEG = 300;
+  function temDitado() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+  function podeGravar() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+  function modoAudio() { return IA.chave("gemini") && podeGravar() ? "gemini" : temDitado() ? "ditado" : ""; }
+  function juntarTexto(novo) {
+    var f = S.fey, t = (f.texto || "").trim();
+    f.texto = (t ? t + "\n" : "") + novo.trim();
+  }
+  async function paraWav(blob) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ctx = new AC();
+    var buf = await new Promise(function (res, rej) { blob.arrayBuffer().then(function (ab) { ctx.decodeAudioData(ab, res, rej); }, rej); });
+    try { ctx.close(); } catch (e) {}
+    var taxa = 16000, n = Math.max(1, Math.ceil(buf.duration * taxa));
+    var off = new OfflineAudioContext(1, n, taxa), src = off.createBufferSource();
+    src.buffer = buf; src.connect(off.destination); src.start(0);
+    var pcm = (await off.startRendering()).getChannelData(0);
+    var dv = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    function str(o, t) { for (var i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); }
+    str(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, taxa, true);
+    dv.setUint32(28, taxa * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+    for (var i = 0; i < pcm.length; i++) { var v = Math.max(-1, Math.min(1, pcm[i])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7FFF, true); }
+    var bytes = new Uint8Array(dv.buffer), bin = "";
+    for (var k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+    return btoa(bin);
+  }
+  async function comecarAudio(conceito) {
+    var f = S.fey, modo = modoAudio(); f.erro = "";
+    if (!modo) { f.erro = "Este browser não grava áudio. Usa o microfone do teclado (ditado do iPad/iPhone) na caixa de texto."; redesenhar(); return; }
+    if (modo === "ditado") {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR();
+      r.lang = "pt-PT"; r.continuous = true; r.interimResults = true;
+      var base = (f.texto || "").trim();
+      r.onresult = function (e) {
+        var fin = "", tmp = "";
+        for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + " "; else tmp += e.results[i][0].transcript; }
+        f.texto = (base ? base + "\n" : "") + (fin + tmp).trim();
+        var ta = document.querySelector("textarea[data-audio]"); if (ta) ta.value = f.texto;
+      };
+      r.onerror = function (e) { f.erro = e.error === "not-allowed" ? "O microfone não foi autorizado." : "O ditado parou (" + e.error + ")."; };
+      r.onend = function () { GRAV.ditado = null; f.gravar = null; redesenhar(); };
+      GRAV.ditado = r; r.start(); f.gravar = { estado: "a-gravar", modo: "ditado", inicio: Date.now() }; redesenhar();
+      return;
+    }
+    try { GRAV.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { f.erro = "O microfone não foi autorizado. Permite o acesso ao microfone nas definições do browser."; redesenhar(); return; }
+    GRAV.partes = [];
+    GRAV.rec = new MediaRecorder(GRAV.stream);
+    GRAV.rec.ondataavailable = function (e) { if (e.data && e.data.size) GRAV.partes.push(e.data); };
+    GRAV.rec.onstop = function () { transcrever(conceito); };
+    GRAV.rec.start(1000); GRAV.inicio = Date.now();
+    f.gravar = { estado: "a-gravar", modo: "gemini", inicio: GRAV.inicio };
+    clearInterval(GRAV.timer);
+    GRAV.timer = setInterval(function () {
+      var seg = Math.round((Date.now() - GRAV.inicio) / 1000), el = document.getElementById("fey-rel");
+      if (el) el.textContent = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
+      if (seg >= MAX_SEG) pararAudio();
+    }, 500);
+    redesenhar();
+  }
+  function pararAudio() {
+    clearInterval(GRAV.timer);
+    if (GRAV.ditado) { try { GRAV.ditado.stop(); } catch (e) {} return; }
+    if (GRAV.rec && GRAV.rec.state !== "inactive") GRAV.rec.stop();
+    if (GRAV.stream) GRAV.stream.getTracks().forEach(function (t) { t.stop(); });
+  }
+  function cancelarAudio() {
+    clearInterval(GRAV.timer);
+    if (GRAV.ditado) { GRAV.ditado.onresult = null; try { GRAV.ditado.abort(); } catch (e) {} }
+    if (GRAV.rec) { GRAV.rec.onstop = null; if (GRAV.rec.state !== "inactive") GRAV.rec.stop(); }
+    if (GRAV.stream) GRAV.stream.getTracks().forEach(function (t) { t.stop(); });
+    GRAV.rec = GRAV.ditado = null; S.fey.gravar = null; redesenhar();
+  }
+  async function transcrever(conceito) {
     var f = S.fey;
-    var ta = h("textarea", { id: id, rows: String(rows), placeholder: placeholder, on: { input: function (e) { f.texto = e.target.value; } } });
+    f.gravar = { estado: "a-transcrever", modo: "gemini" }; redesenhar();
+    try {
+      var blob = new Blob(GRAV.partes, { type: (GRAV.rec && GRAV.rec.mimeType) || "audio/webm" });
+      if (blob.size < 2000) throw new Error("A gravação ficou vazia. Tenta outra vez, mais perto do microfone.");
+      var b64 = await paraWav(blob);
+      var r = await IA.pedir({ fornecedor: "gemini", maxTokens: 4000, mensagens: [{ role: "user", conteudo: [
+        { tipo: "texto", texto: "Transcreve fielmente este áudio, em português de Portugal. É um aluno de engenharia a explicar «" + (conceito || "um conceito") + "» por palavras dele. Escreve exatamente o que ele disse: não corrijas, não completes, não resumas e não acrescentes nada (os erros dele fazem parte do exercício). Tira só hesitações como «hum» e «eh». Fórmulas em texto simples. Responde apenas com a transcrição." },
+        { tipo: "audio", mime: "audio/wav", base64: b64 }] }] });
+      var txt = String(r || "").trim();
+      if (!txt) throw new Error("O Gemini não devolveu texto. Tenta outra vez.");
+      juntarTexto(txt);
+      f.ultimoAudio = Math.round((Date.now() - GRAV.inicio) / 1000);
+    } catch (e) { f.erro = "Não consegui transcrever: " + e.message; }
+    GRAV.rec = null; f.gravar = null; redesenhar();
+  }
+  function blocoAudio(conceito) {
+    var f = S.fey, g = f.gravar, modo = modoAudio();
+    if (!modo) return h("p", { class: "hint small" }, "Para falar em vez de escrever: no iPad/iPhone usa o microfone do teclado. Com uma chave do Gemini em Definições, podes também gravar aqui.");
+    if (g && g.estado === "a-transcrever") return h("div", { class: "row fey-audio" }, h("span", { class: "fey-rec-dot off" }), h("span", null, "A transcrever o áudio…"));
+    if (g && g.estado === "a-gravar") return h("div", { class: "row fey-audio a-gravar" }, h("span", { class: "fey-rec-dot" }),
+      h("span", null, g.modo === "ditado" ? "A ouvir… o texto vai aparecendo na caixa." : "A gravar "), g.modo === "ditado" ? null : h("span", { id: "fey-rel", class: "mono" }, "0:00"),
+      h("span", { class: "spacer" }),
+      btn("Parar" + (g.modo === "ditado" ? "" : " e transcrever"), "primary", pararAudio), btn("Cancelar", "ghost", cancelarAudio));
+    return h("div", { class: "row fey-audio" },
+      btn("🎙 Explicar em áudio", "", function () { comecarAudio(conceito); }, { title: modo === "gemini" ? "Grava até 5 minutos; o Gemini transcreve e podes corrigir antes de enviar" : "Ditado do browser: o texto aparece enquanto falas" }),
+      h("span", { class: "hint small" }, modo === "gemini" ? "Gravas, o Gemini transcreve, e revês o texto antes de enviar." : "O texto aparece enquanto falas; revê-o antes de enviar."));
+  }
+
+  function entradaTexto(id, rows, placeholder, comFoto, comAudio, conceito) {
+    var f = S.fey;
+    var ta = h("textarea", { id: id, rows: String(rows), placeholder: placeholder, "data-audio": comAudio ? "1" : null, on: { input: function (e) { f.texto = e.target.value; } } });
     ta.value = f.texto || "";
+    if (f.gravar && f.gravar.estado !== "a-gravar") ta.disabled = true;
     var linha = h("div", { class: "row" });
     if (comFoto) {
       var fi = h("input", { type: "file", id: id + "-foto", accept: "image/*", class: "sr", on: { change: async function (e) {
@@ -1232,7 +1342,7 @@
       ap(linha, h("label", { class: "button-like", for: id + "-foto" }, f.imagem ? "Foto: " + f.imagem.nome : "Anexar esquema ou foto"), fi,
         f.imagem ? btn("Tirar foto", "ghost", function () { f.imagem = null; redesenhar(); }) : null);
     }
-    return { ta: ta, linha: linha };
+    return { ta: ta, linha: linha, audio: comAudio ? blocoAudio(conceito) : null };
   }
 
   function vistaFeySessao(box, it, s) {
@@ -1261,11 +1371,11 @@
 
     if (s.fase === "explicar") {
       var n = s.rondas.length, inp = entradaTexto("fey-txt", n ? 5 : 8,
-        n ? "Volta a explicar — tudo, ou só a parte da falha apontada" : "Explica «" + s.conceito + "» a um colega que faltou à aula. Sem jargão: se usares um termo técnico, diz o que ele faz. (No iPad podes ditar com o microfone do teclado.)", true);
+        n ? "Volta a explicar — tudo, ou só a parte da falha apontada" : "Explica «" + s.conceito + "» a um colega que faltou à aula. Sem jargão: se usares um termo técnico, diz o que ele faz.", true, true, s.conceito);
       var card = h("div", { class: "card" }, h("h2", null, n ? "Versão " + (n + 1) : "A tua explicação"),
         n ? null : h("p", { class: "hint" }, "Não abras os apontamentos. Explica como funciona e porquê — não só o nome das coisas. Podes juntar um esquema desenhado."),
-        inp.ta, inp.linha,
-        h("div", { class: "row" }, btn(f.aEsperar ? "A ler…" : "Enviar explicação", "primary", function () { enviarExplicacao(false); }, { disabled: f.aEsperar || null }),
+        inp.audio, inp.ta, inp.linha,
+        h("div", { class: "row" }, btn(f.aEsperar ? "A ler…" : "Enviar explicação", "primary", function () { enviarExplicacao(false); }, { disabled: f.aEsperar || f.gravar || null }),
           n && !s.rondas[n - 1].pista && s.rondas[n - 1].r && s.rondas[n - 1].r.veredito === "falha" ? btn("Encalhei: pista maior", "", function () { enviarExplicacao(true); }, { disabled: f.aEsperar || null }) : null,
           h("span", { class: "spacer" }),
           n >= MAX_RONDAS ? btn("Seguir em frente", "ghost", function () { guardarSessao(it, Object.assign({}, s, { fase: "analogia" })); }) : null,
@@ -1281,10 +1391,10 @@
           ar.melhor ? h("p", { class: "hint small" }, "Para melhorar: " + ar.melhor) : null,
           h("div", { class: "row" }, btn(f.aEsperar ? "…" : "Seguir para o mini-exercício", "primary", gerarTransfer, { disabled: f.aEsperar || null }))));
       } else {
-        var inpA = entradaTexto("fey-ana", 4, "Ex.: «O shunt é como um desvio largo ao lado de uma rua estreita: quase todo o trânsito vai pelo desvio…». E onde é que esta comparação deixa de ser verdade?", false);
+        var inpA = entradaTexto("fey-ana", 4, "Ex.: «O shunt é como um desvio largo ao lado de uma rua estreita: quase todo o trânsito vai pelo desvio…». E onde é que esta comparação deixa de ser verdade?", false, true, s.conceito);
         ap(box, h("div", { class: "card" }, h("h2", null, "Uma analogia (e onde ela quebra)"),
           h("p", { class: "hint" }, "Compara com algo do dia a dia. Depois diz onde a comparação deixa de funcionar — toda a analogia quebra algures, e saber onde evita erros nos exercícios."),
-          inpA.ta,
+          inpA.audio, inpA.ta,
           h("div", { class: "row" }, btn(f.aEsperar ? "A ler…" : "Enviar analogia", "primary", function () { enviarAnalogia(false); }, { disabled: f.aEsperar || null }),
             h("span", { class: "spacer" }), btn("Saltar", "ghost", function () { enviarAnalogia(true); }, { disabled: f.aEsperar || null })),
           erroBox(f.erro)));

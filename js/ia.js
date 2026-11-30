@@ -102,6 +102,7 @@
         return { role: m.role === "assistant" ? "model" : "user", parts: partes(m.conteudo).map(function (p) {
           if (p.tipo === "imagem") return { inline_data: { mime_type: p.mime || "image/jpeg", data: p.base64 } };
           if (p.tipo === "pdf") return { inline_data: { mime_type: "application/pdf", data: p.base64 } };
+          if (p.tipo === "audio") return { inline_data: { mime_type: p.mime || "audio/wav", data: p.base64 } };
           if (p.tipo === "youtube") return { file_data: { file_uri: p.url } };
           return { text: p.texto };
         }) };
@@ -126,7 +127,7 @@
         return { role: m.role === "assistant" ? "assistant" : "user", content: partes(m.conteudo).map(function (p) {
           if (p.tipo === "imagem") return { type: "image", source: { type: "base64", media_type: p.mime || "image/jpeg", data: p.base64 } };
           if (p.tipo === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: p.base64 } };
-          if (p.tipo === "youtube") throw new Error(SO_GEMINI);
+          if (p.tipo === "youtube" || p.tipo === "audio") throw new Error(SO_GEMINI);
           return { type: "text", text: p.texto };
         }) };
       })
@@ -158,7 +159,7 @@
       var m = o.mensagens[i], ps = partes(m.conteudo), cont = [];
       for (var k = 0; k < ps.length; k++) {
         var p = ps[k];
-        if (p.tipo === "youtube") throw new Error(SO_GEMINI);
+        if (p.tipo === "youtube" || p.tipo === "audio") throw new Error(SO_GEMINI);
         if (p.tipo === "imagem") {
           if (!F.imagem) throw new Error("O " + F.nome + " não vê imagens. Para fotos, escolhe o Gemini, o ChatGPT, o Claude ou o Qwen em Definições.");
           cont.push({ type: "image_url", image_url: { url: "data:" + (p.mime || "image/jpeg") + ";base64," + p.base64 } });
@@ -201,7 +202,7 @@
   }
 
   var IMPL = { gemini: gemini, claude: claude, openai: openai };
-  var SO_GEMINI = "Só o Gemini consegue ver vídeos do YouTube. Com as outras IAs, cola a transcrição do vídeo.";
+  var SO_GEMINI = "Só o Gemini consegue ver vídeos do YouTube e ouvir áudio. Com as outras IAs, cola a transcrição.";
 
   /* Para vídeos: usa o Gemini mesmo que a IA escolhida seja outra (o pago, se tiver chave). */
   function fornecedorVideo() {
