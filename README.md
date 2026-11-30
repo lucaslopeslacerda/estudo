@@ -19,6 +19,10 @@ Plano atual: FEELE à segunda e quinta, MATE1 à terça e quarta, sexta e doming
 - Cópia de segurança em ficheiro JSON (descarregar e importar).
 
 
+## Plano da semana (calendário)
+
+O Plano da semana é um **calendário do semestre**: todos os dias desde 1 de outubro de 2026 até ao fim de janeiro (o botão "Mais um mês" acrescenta meses), com a **semana atual em destaque** e o dia de hoje marcado. Cada dia mostra as cadeiras da rotina semanal, a tarefa fixa (★), o que planeaste e, nos dias que passaram, quantos exercícios e revisões fizeste (✓). Ao lado (por baixo, em ecrãs pequenos) fica o painel do dia escolhido: o que está planeado (com visto para marcar como feito), o campo **"O que vou estudar e quando"** (o quê, cadeira ou geral, dia, das… às…, repetir todas as semanas) e a rotina desse dia da semana (cadeiras, tarefa fixa, nº de exercícios). O calendário é universal: mostra todas as cadeiras, mesmo com uma cadeira em foco. O que planeaste para hoje aparece também no topo do Hoje.
+
 ## Cadeira em foco
 
 No topo do menu lateral escolhes a **cadeira** (ou "Todas as cadeiras"). Com uma escolhida, o site todo fica centrado nela: o Hoje mostra a sessão dessa cadeira (mesmo que o plano da semana diga outra), a fila, as revisões, os contadores do menu, Aprender, Feynman, Criar material, Temas e a Conversa só mostram essa cadeira. Em "＋ Adicionar cadeira…" crias uma nova (sigla e nome), que fica logo em foco; os dias em que a estudas escolhem-se no Plano da semana. A escolha fica guardada só no aparelho.

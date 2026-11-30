@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=2026-11-30.3">
+<link rel="stylesheet" href="css/style.css?v=2026-11-30.4">
 </head>
 <body>
 <div class="app">
@@ -100,9 +100,7 @@
   <!-- PLANO -->
   <main id="v-plano" class="view" hidden>
     <section>
-      <h2>Semana</h2>
-      <p class="hint">Escolhe a cadeira de cada dia. Um dia sem cadeira é dia livre: mostra as revisões em atraso e o próximo exercício de cada cadeira.</p>
-      <div id="plan-grid" class="plan-grid"></div>
+      <div id="calendario" class="cal-wrap"></div>
     </section>
     <section>
       <h2>Sessão</h2>
@@ -653,7 +651,7 @@
   </main>
 
   <main id="v-definicoes" class="view" hidden>
-    <p class="hint small mono" id="versao">Versão 2026-11-30.3 (cadeira em foco no menu)</p>
+    <p class="hint small mono" id="versao">Versão 2026-11-30.4 (calendário e agenda)</p>
     <section class="card">
       <h2>Sincronizar entre aparelhos</h2>
       <div id="sync-off">
@@ -719,11 +717,11 @@
 </div><!-- .app -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/store.js?v=2026-11-30.3"></script>
-<script src="js/ia.js?v=2026-11-30.3"></script>
-<script src="js/sync.js?v=2026-11-30.3"></script>
-<script src="js/faster.js?v=2026-11-30.3"></script>
-<script src="js/assistente.js?v=2026-11-30.3"></script>
-<script src="js/app.js?v=2026-11-30.3"></script>
+<script src="js/store.js?v=2026-11-30.4"></script>
+<script src="js/ia.js?v=2026-11-30.4"></script>
+<script src="js/sync.js?v=2026-11-30.4"></script>
+<script src="js/faster.js?v=2026-11-30.4"></script>
+<script src="js/assistente.js?v=2026-11-30.4"></script>
+<script src="js/app.js?v=2026-11-30.4"></script>
 </body>
 </html>

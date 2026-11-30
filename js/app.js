@@ -21,7 +21,7 @@
     conversa: ["Conversa", "Pergunta o que fazer hoje, onde estás atrasado ou pede um plano até ao teste."],
     material: ["Criar material", "Transforma apontamentos, slides ou testes antigos em guias, cartões, quizzes, mapas e exercícios."],
     programa: ["Temas das cadeiras", "Os temas de cada cadeira pela ordem da matéria, o estado de cada um e o ritmo até ao teste."],
-    plano: ["Plano da semana", "Que cadeira estudas em cada dia, quantos exercícios por sessão e as tuas cadeiras."],
+    plano: ["Plano da semana", "O calendário do semestre: a rotina de cada dia e o que planeias estudar e quando, para todas as cadeiras."],
     learn: ["Learn to Learn", "O que os principais investigadores descobriram sobre como se aprende."],
     definicoes: ["Definições", "IA e chaves, sincronização entre aparelhos e cópias de segurança."]
   };
@@ -161,7 +161,7 @@
   }
 
   /* ---------- estado da interface ---------- */
-  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null, novaCad: false };
+  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null, novaCad: false, mes: 0, diaSel: null, ag: null, rotinaAberta: false, irHoje: true };
 
   /* ---------- desfazer ---------- */
   var toastTimer = null;
@@ -450,6 +450,19 @@
         }))));
     }
 
+    // o que planeaste no calendário para hoje (de todas as cadeiras: o calendário é universal)
+    var planos = agendaDoDia(data);
+    if (planos.length) {
+      var secP = h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Planeado para hoje"), h("a", { href: "#plano", class: "small" }, "Calendário")));
+      planos.forEach(function (a) {
+        var c = a.cadeira && cad(a.cadeira), ok = agFeito(a, data);
+        secP.append(h("div", { class: "ag-item" + (ok ? " feito" : ""), style: "--c:" + (c ? corDe(c) : "var(--muted)") },
+          botao(ok ? "✓" : "", "ag-check", function () { marcarAg(a, data); }, { "aria-label": ok ? "Marcar como por fazer" : "Marcar como feito", "aria-pressed": ok ? "true" : "false" }),
+          h("div", { class: "body" }, h("div", { class: "t" }, a.texto), h("div", { class: "hint small" }, [horas(a), c ? c.sigla : "Geral"].filter(Boolean).join(" · ")))));
+      });
+      box.append(secP);
+    }
+
     var misto = !livre && cads.every(function (id) { return intercala(cad(id)); });
     var N = novosDoDia(d);
     var mix = null;
@@ -684,37 +697,7 @@
 
   /* PLANO */
   function renderPlano() {
-    var grid = $("#plan-grid"); grid.replaceChildren();
-    var ac = ativas();
-    SEMANA.forEach(function (i) {
-      var sel = plano().dias[String(i)] || [];
-      var nd = (plano().novosDia || {})[String(i)];
-      grid.append(h("div", { class: "plan-row" },
-        h("div", { class: "dn" }, DIAS_C[i]),
-        h("div", { class: "opts" },
-          h("div", { class: "row" }, ac.length ? ac.map(function (c) {
-            return botao(c.sigla, "toggle", function () {
-              var dias = JSON.parse(JSON.stringify(plano().dias)), cur = dias[String(i)] || [];
-              dias[String(i)] = cur.indexOf(c.id) >= 0 ? cur.filter(function (x) { return x !== c.id; }) : cur.concat(c.id);
-              Store.alterarPlano({ dias: dias });
-            }, { "aria-pressed": sel.indexOf(c.id) >= 0 ? "true" : "false" });
-          }) : h("span", { class: "hint" }, "Sem cadeiras")),
-          h("div", { class: "fields" },
-            h("div", { class: "field grow" },
-              h("label", { class: "label", for: "fx-" + i }, "Tarefa fixa"),
-              h("input", { type: "text", id: "fx-" + i, placeholder: "Opcional", value: plano().fixas[String(i)] || "", on: { change: function (e) {
-                var fixas = Object.assign({}, plano().fixas), v = e.target.value.trim();
-                if (v) fixas[String(i)] = v; else delete fixas[String(i)];
-                Store.alterarPlano({ fixas: fixas });
-              } } })),
-            sel.length ? h("div", { class: "field narrow" },
-              h("label", { class: "label", for: "nd-" + i }, "Exercícios"),
-              h("input", { type: "number", id: "nd-" + i, min: "1", max: "10", inputmode: "numeric", placeholder: String(plano().novos), value: typeof nd === "number" ? String(nd) : "", on: { change: function (e) {
-                var m = Object.assign({}, plano().novosDia || {}), v = parseInt(e.target.value, 10);
-                if (v > 0) m[String(i)] = Math.min(10, v); else delete m[String(i)];
-                Store.alterarPlano({ novosDia: m });
-              } } })) : null))));
-    });
+    renderCalendario();
     $("#p-novos").value = plano().novos;
     $("#p-rev").value = plano().revisoes;
     $("#p-vira").value = String(plano().viraAs || 0);
@@ -748,6 +731,199 @@
           usada ? null : botaoApagar("c" + c.id, function () { acao("Cadeira apagada.", function () { Store.apagar("cadeiras", c.id); }); }))));
     });
   }
+
+  /* ---------- CALENDÁRIO (Plano da semana) ----------
+   * Mês com a semana atual em destaque. Cada dia mostra as cadeiras da rotina semanal e o que
+   * planeaste (coleção "agenda": { cadeira, texto, data, inicio, fim, semanal, feito, feitos{data} }).
+   * É universal: mostra todas as cadeiras, mesmo com uma cadeira em foco. */
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function dataDe(s) { return new Date(s + "T12:00:00"); }
+  function diaDe(s) { return dataDe(s).getDay(); }
+  function agendaDoDia(d) {
+    var wd = diaDe(d);
+    return Store.lista("agenda").filter(function (a) {
+      return a.semanal ? a.data <= d && diaDe(a.data) === wd && !(a.fimRep && d > a.fimRep) : a.data === d;
+    }).sort(function (a, b) { return (a.inicio || "99") < (b.inicio || "99") ? -1 : (a.inicio || "99") > (b.inicio || "99") ? 1 : (a.u - b.u); });
+  }
+  function agFeito(a, d) { return a.semanal ? !!(a.feitos || {})[d] : !!a.feito; }
+  function marcarAg(a, d) {
+    if (a.semanal) { var f = Object.assign({}, a.feitos || {}); if (f[d]) delete f[d]; else f[d] = true; Store.alterar("agenda", a.id, { feitos: f }); }
+    else Store.alterar("agenda", a.id, { feito: !a.feito });
+  }
+  function horas(a) { return a.inicio ? a.inicio + (a.fim ? "–" + a.fim : "") : ""; }
+  function nomeDia(d) { var x = dataDe(d); return DIAS[x.getDay()] + ", " + x.getDate() + " de " + MESES[x.getMonth()]; }
+  function agForm() {
+    if (!UI.ag) UI.ag = { id: null, cadeira: foco() || "", texto: "", data: UI.diaSel || hoje(), inicio: "", fim: "", semanal: false, erro: "" };
+    return UI.ag;
+  }
+
+  var CAL_INICIO = "2026-10-01"; // início do semestre: o calendário mostra todos os dias desde aqui
+  function feitosNoDia(d) {
+    return Store.lista("tarefas").filter(function (t) { return t.feita && t.feitaEm === d; }).length +
+      Store.lista("revisoes").reduce(function (m, r) { return m + (r.hist || []).filter(function (x) { return x.d === d; }).length; }, 0);
+  }
+  function renderCalendario() {
+    var box = $("#calendario"); if (!box) return;
+    var antigo = $("#cal-scroll"), scrollAntes = antigo ? antigo.scrollTop : null;
+    box.replaceChildren();
+    var hj = hoje(), sel = UI.diaSel || hj;
+    var segHoje = dataDe(hj); segHoje.setDate(segHoje.getDate() - ((segHoje.getDay() + 6) % 7));
+    var semanaAtual = iso(segHoje);
+    var d0 = dataDe(CAL_INICIO); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); // segunda da semana de 1 de outubro
+    var fim = dataDe(hj); fim.setDate(1); fim.setMonth(fim.getMonth() + 3 + UI.mes); fim.setDate(0); // até ao fim do 2.º mês seguinte (época de exames), + os que pedires
+    if (sel > iso(fim)) { fim = dataDe(sel); fim.setMonth(fim.getMonth() + 1); fim.setDate(0); }
+    var fimIso = iso(fim);
+
+    var main = h("div", { class: "cal-main" });
+    var ini = dataDe(CAL_INICIO);
+    main.append(h("div", { class: "cal-nav" },
+      h("h2", null, MESES[ini.getMonth()].charAt(0).toUpperCase() + MESES[ini.getMonth()].slice(1) + " " + ini.getFullYear() + " – " + MESES[fim.getMonth()].charAt(0).toUpperCase() + MESES[fim.getMonth()].slice(1) + " " + fim.getFullYear()),
+      h("span", { class: "spacer" }),
+      botao("Esta semana", "", function () { UI.diaSel = hj; if (UI.ag && !UI.ag.id) UI.ag.data = hj; UI.irHoje = true; renderCalendario(); })));
+    var scroll = h("div", { class: "cal-scroll", id: "cal-scroll" });
+    var grid = h("div", { class: "cal-grid", role: "grid" });
+    grid.append(h("div", { class: "cal-row cal-head", role: "row" }, SEMANA.map(function (i) { return h("div", { role: "columnheader" }, DIAS_C[i]); })));
+    var linhaAtual = null;
+    while (iso(d0) <= fimIso) {
+      var segIso = iso(d0), atual = segIso === semanaAtual;
+      var row = h("div", { class: "cal-row" + (atual ? " semana-atual" : "") + (segIso < semanaAtual ? " semana-passada" : ""), role: "row", "data-semana": segIso });
+      if (atual) { row.append(h("span", { class: "cal-tag" }, "Esta semana")); linhaAtual = row; }
+      for (var k = 0; k < 7; k++) {
+        var di = iso(d0);
+        row.append(celula(di, d0.getDay(), d0.getDate(), di < CAL_INICIO || di > fimIso, di === hj, di === sel));
+        d0.setDate(d0.getDate() + 1);
+      }
+      grid.append(row);
+    }
+    scroll.append(grid);
+    main.append(scroll, h("div", { class: "row" },
+      h("p", { class: "hint small", style: "margin:0" }, "As cadeiras de cada dia vêm da rotina semanal; o resto é o que planeaste. Nos dias que passaram, ✓ é o número de exercícios e revisões que fizeste. Toca num dia para o ver e planear."),
+      h("span", { class: "spacer" }), botao("Mais um mês", "ghost small", function () { UI.mes++; renderCalendario(); })));
+    box.append(main, painelDia(sel));
+    // posição: na primeira vez (ou em "Esta semana") vai para a semana atual; depois mantém onde estavas
+    if (scrollAntes != null && !UI.irHoje) scroll.scrollTop = scrollAntes;
+    else if (linhaAtual) { var ant = linhaAtual.previousSibling; scroll.scrollTop = Math.max(0, (ant && ant.dataset && ant.dataset.semana ? ant.offsetTop : linhaAtual.offsetTop) - grid.firstChild.offsetHeight - 6); } // a semana anterior fica à vista por cima
+    UI.irHoje = false;
+  }
+
+  function celula(di, wd, n, fora, eHoje, eSel) {
+    var ids = cadeirasDoDia(wd), fx = plano().fixas[String(wd)], itens = agendaDoDia(di);
+    var cel = h("button", { type: "button", role: "gridcell", class: "cal-cell" + (fora ? " fora" : "") + (n === 1 ? " dia1" : "") + (eHoje ? " hoje" : "") + (eSel ? " sel" : "") + (di < hoje() ? " passado" : ""),
+      "aria-label": nomeDia(di) + (ids.length ? ": " + ids.map(function (x) { return cad(x).sigla; }).join(", ") : "") + (itens.length ? ", " + plural(itens.length, "plano", "planos") : ""),
+      "aria-pressed": eSel ? "true" : "false",
+      on: { click: function () { UI.diaSel = di; var f = agForm(); if (!f.id) f.data = di; renderCalendario(); if (window.innerWidth < 1100) { var p = $("#cal-side"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); } } } },
+      h("span", { class: "cal-n" }, n === 1 ? "1 " + MESES[dataDe(di).getMonth()].slice(0, 3) : String(n)));
+    if (di < hoje() && !fora) { var nf = feitosNoDia(di); if (nf) cel.append(h("span", { class: "cal-feitos", title: plural(nf, "exercício feito", "exercícios feitos") }, "✓" + nf)); }
+    var rot = h("div", { class: "cal-rot" }, ids.map(function (x) { return h("span", { class: "cal-cad", style: "--c:" + corDe(cad(x)) }, cad(x).sigla); }),
+      fx ? h("span", { class: "cal-fixa", title: "Tarefa fixa: " + fx }, "★") : null);
+    cel.append(rot);
+    var lista = h("div", { class: "cal-itens" });
+    itens.slice(0, 3).forEach(function (a) {
+      var c = a.cadeira && cad(a.cadeira);
+      lista.append(h("span", { class: "cal-item" + (agFeito(a, di) ? " feito" : ""), style: "--c:" + (c ? corDe(c) : "var(--muted)") },
+        a.inicio ? h("b", null, a.inicio + " ") : null, a.texto));
+    });
+    if (itens.length > 3) lista.append(h("span", { class: "cal-mais" }, "+" + (itens.length - 3)));
+    cel.append(lista);
+    if (itens.length) cel.append(h("span", { class: "cal-dots", "aria-hidden": "true" }, itens.slice(0, 4).map(function (a) { var c = a.cadeira && cad(a.cadeira); return h("i", { style: "background:" + (c ? corDe(c) : "var(--muted)") }); })));
+    return cel;
+  }
+
+  function painelDia(d) {
+    var wd = diaSemanaDe(d), side = h("aside", { class: "cal-side", id: "cal-side" });
+    side.append(h("div", { class: "cal-side-head" }, h("h2", null, nomeDia(d)), d === hoje() ? h("span", { class: "chip pill-warn" }, "hoje") : null));
+
+    // o que está planeado
+    var itens = agendaDoDia(d);
+    var sec = h("div", { class: "stack-s" }, h("div", { class: "label" }, "Planeado"));
+    if (!itens.length) sec.append(h("p", { class: "hint small" }, "Nada planeado para este dia."));
+    itens.forEach(function (a) {
+      var c = a.cadeira && cad(a.cadeira), ok = agFeito(a, d);
+      sec.append(h("div", { class: "ag-item" + (ok ? " feito" : ""), style: "--c:" + (c ? corDe(c) : "var(--muted)") },
+        botao(ok ? "✓" : "", "ag-check", function () { marcarAg(a, d); }, { "aria-label": ok ? "Marcar como por fazer" : "Marcar como feito", "aria-pressed": ok ? "true" : "false" }),
+        h("div", { class: "body" }, h("div", { class: "t" }, a.texto),
+          h("div", { class: "hint small" }, [horas(a), c ? c.sigla : "Geral", a.semanal ? "todas as " + DIAS[wd].toLowerCase() + "s" : ""].filter(Boolean).join(" · "))),
+        h("div", { class: "acts" },
+          botao("Editar", "ghost small", function () {
+            UI.ag = { id: a.id, cadeira: a.cadeira || "", texto: a.texto, data: a.data, inicio: a.inicio || "", fim: a.fim || "", semanal: !!a.semanal, erro: "" };
+            renderCalendario(); var t = $("#ag-texto"); if (t) t.focus();
+          }),
+          a.semanal && a.data < d ? botao("Parar aqui", "ghost small", function () {
+            acao("Deixa de se repetir a partir deste dia.", function () { Store.alterar("agenda", a.id, { fimRep: somarDe(d, -1) }); });
+          }, { title: "Deixa de se repetir a partir deste dia (os dias anteriores ficam)" }) : botaoApagar("ag" + a.id, function () { acao("Apagado.", function () { Store.apagar("agenda", a.id); if (UI.ag && UI.ag.id === a.id) UI.ag = null; }); }))));
+    });
+    side.append(sec);
+
+    // formulário: o que vou estudar e quando
+    var f = agForm();
+    var opts = [h("option", { value: "" }, "Geral")].concat(ativas().map(function (c) { return h("option", { value: c.id }, c.sigla); }));
+    var selC = h("select", { id: "ag-cad", on: { change: function (e) { f.cadeira = e.target.value; } } }, opts); selC.value = f.cadeira;
+    function inp(id, tipo, k, extra) {
+      var a = { type: tipo, id: id, value: f[k] || "", on: { input: function (e) { f[k] = e.target.value; } } };
+      Object.keys(extra || {}).forEach(function (x) { a[x] = extra[x]; });
+      return h("input", a);
+    }
+    var form = h("form", { class: "ag-form stack-s", on: { submit: function (e) {
+      e.preventDefault();
+      f.texto = $("#ag-texto").value.trim(); f.data = $("#ag-data").value; f.inicio = $("#ag-ini").value; f.fim = $("#ag-fim").value; f.cadeira = $("#ag-cad").value; f.semanal = $("#ag-sem").checked;
+      if (!f.texto) { f.erro = "Escreve o que vais estudar."; renderCalendario(); $("#ag-texto").focus(); return; }
+      if (!f.data) { f.erro = "Escolhe o dia."; renderCalendario(); return; }
+      if (f.inicio && f.fim && f.fim <= f.inicio) { f.erro = "A hora de fim tem de ser depois da de início."; renderCalendario(); return; }
+      var dados = { cadeira: f.cadeira, texto: f.texto, data: f.data, inicio: f.inicio, fim: f.fim, semanal: f.semanal };
+      document.activeElement.blur();
+      var editar = f.id;
+      UI.ag = null; UI.diaSel = f.data;
+      if (editar) Store.alterar("agenda", editar, dados);
+      else Store.por("agenda", Object.assign({ id: uid(), feito: false, criada: hoje() }, dados));
+      mostrarToast(editar ? "Guardado." : "Planeado para " + nomeDia(dados.data).toLowerCase() + (dados.inicio ? " às " + dados.inicio : "") + ".");
+    } } },
+      h("h3", null, f.id ? "Editar o plano" : "O que vou estudar e quando"),
+      h("div", { class: "field" }, h("label", { class: "label", for: "ag-texto" }, "O quê"),
+        inp("ag-texto", "text", "texto", { placeholder: "Ex.: Séries — fazer 5 exercícios da ficha 3", autocomplete: "off" })),
+      h("div", { class: "fields" },
+        h("div", { class: "field" }, h("label", { class: "label", for: "ag-cad" }, "Cadeira"), selC),
+        h("div", { class: "field" }, h("label", { class: "label", for: "ag-data" }, "Dia"), inp("ag-data", "date", "data"))),
+      h("div", { class: "fields" },
+        h("div", { class: "field" }, h("label", { class: "label", for: "ag-ini" }, "Das"), inp("ag-ini", "time", "inicio", { step: "300" })),
+        h("div", { class: "field" }, h("label", { class: "label", for: "ag-fim" }, "Às"), inp("ag-fim", "time", "fim", { step: "300" }))),
+      h("label", { class: "check" }, h("input", { type: "checkbox", id: "ag-sem", checked: f.semanal || null, on: { change: function (e) { f.semanal = e.target.checked; } } }), " Repetir todas as semanas"),
+      h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, f.id ? "Guardar" : "Adicionar ao calendário"),
+        f.id || f.texto ? botao("Cancelar", "ghost", function () { UI.ag = null; renderCalendario(); }) : null),
+      f.erro ? h("p", { class: "hint small erro", role: "alert" }, f.erro) : null);
+    side.append(h("div", { class: "card ag-card" }, form));
+
+    // rotina semanal deste dia
+    var sel = plano().dias[String(wd)] || [], nd = (plano().novosDia || {})[String(wd)];
+    var rot = h("details", { class: "cal-rotina", open: UI.rotinaAberta || null, on: { toggle: function (e) { UI.rotinaAberta = e.target.open; } } },
+      h("summary", null, "Rotina de " + DIAS[wd].toLowerCase() + " ", h("span", { class: "hint small" }, "(repete-se todas as semanas)")),
+      h("div", { class: "stack-s" },
+        h("div", { class: "label" }, "Cadeiras deste dia"),
+        h("div", { class: "row" }, ativas().length ? ativas().map(function (c) {
+          return botao(c.sigla, "toggle", function () {
+            var dias = JSON.parse(JSON.stringify(plano().dias)), cur = dias[String(wd)] || [];
+            dias[String(wd)] = cur.indexOf(c.id) >= 0 ? cur.filter(function (x) { return x !== c.id; }) : cur.concat(c.id);
+            Store.alterarPlano({ dias: dias });
+          }, { "aria-pressed": sel.indexOf(c.id) >= 0 ? "true" : "false" });
+        }) : h("span", { class: "hint" }, "Sem cadeiras")),
+        h("p", { class: "hint small" }, "Sem cadeira é dia livre: o Hoje mostra as revisões em atraso e o próximo exercício de cada cadeira."),
+        h("div", { class: "fields" },
+          h("div", { class: "field grow" }, h("label", { class: "label", for: "fx-" + wd }, "Tarefa fixa"),
+            h("input", { type: "text", id: "fx-" + wd, placeholder: "Opcional", value: plano().fixas[String(wd)] || "", on: { change: function (e) {
+              var fixas = Object.assign({}, plano().fixas), v = e.target.value.trim();
+              if (v) fixas[String(wd)] = v; else delete fixas[String(wd)];
+              Store.alterarPlano({ fixas: fixas });
+            } } })),
+          sel.length ? h("div", { class: "field narrow" }, h("label", { class: "label", for: "nd-" + wd }, "Exercícios"),
+            h("input", { type: "number", id: "nd-" + wd, min: "1", max: "10", inputmode: "numeric", placeholder: String(plano().novos), value: typeof nd === "number" ? String(nd) : "", on: { change: function (e) {
+              var m = Object.assign({}, plano().novosDia || {}), v = parseInt(e.target.value, 10);
+              if (v > 0) m[String(wd)] = Math.min(10, v); else delete m[String(wd)];
+              Store.alterarPlano({ novosDia: m });
+            } } })) : null)));
+    side.append(rot);
+    return side;
+  }
+  function diaSemanaDe(d) { return diaDe(d); }
+  function somarDe(d, n) { var x = dataDe(d); x.setDate(x.getDate() + n); return iso(x); }
 
   /* DEFINIÇÕES */
   function renderDefinicoes() {
@@ -912,6 +1088,8 @@
       if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     $("#top-hoje").hidden = v !== "hoje";
+    document.body.classList.toggle("largo", v === "plano");
+    if (v === "plano") { UI.diaSel = UI.diaSel || hoje(); UI.irHoje = true; }
     $("#pagehead").hidden = v === "hoje";
     $("#ph-t").textContent = PAGINAS[v][0]; $("#ph-d").textContent = PAGINAS[v][1];
     $("#mb-title").textContent = PAGINAS[v][0] + (foco() ? " · " + cad(foco()).sigla : "");
