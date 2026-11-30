@@ -98,6 +98,21 @@
   function ativas() { return Store.lista("cadeiras").filter(function (c) { return c.ativa !== false; }).sort(porOrdem); }
   function porOrdem(a, b) { return (a.ordem || 0) - (b.ordem || 0); }
   function corDe(c) { return "var(--" + ((c && c.cor) || "c1") + ")"; }
+  /* ---------- cadeira em foco (canto superior esquerdo) ----------
+   * Com uma cadeira escolhida, o site todo fica centrado nela: Hoje, fila, revisões, Aprender, Feynman, IA.
+   * Guarda-se só neste aparelho; "" = todas as cadeiras. */
+  var FOCO_KEY = "painel-estudo:foco";
+  function foco() {
+    var id = ""; try { id = localStorage.getItem(FOCO_KEY) || ""; } catch (e) {}
+    var c = id && cad(id); return c && c.ativa !== false ? id : "";
+  }
+  function mudarFoco(id) {
+    try { if (id) localStorage.setItem(FOCO_KEY, id); else localStorage.removeItem(FOCO_KEY); } catch (e) {}
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    UI.maisUm = 0; UI.novaCad = false; mostrarVista();
+  }
+  function daFoco(cid) { var f = foco(); return !f || cid === f; }
+  function visiveis() { var f = foco(); return f ? ativas().filter(function (c) { return c.id === f; }) : ativas(); }
   function cadeirasDoDia(d) {
     return (plano().dias[String(d)] || []).filter(function (id) { var c = cad(id); return c && c.ativa !== false; });
   }
@@ -111,7 +126,7 @@
   function maxOrdem() { return Store.lista("tarefas").reduce(function (m, t) { return Math.max(m, t.ordem || 0); }, 0); }
   function devidas() {
     var d = hoje();
-    return Store.lista("revisoes").filter(function (r) { return r.proxima <= d && r.ultima !== d; })
+    return Store.lista("revisoes").filter(function (r) { return r.proxima <= d && r.ultima !== d && daFoco(r.cadeira); })
       .sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
   }
 
@@ -146,7 +161,7 @@
   }
 
   /* ---------- estado da interface ---------- */
-  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null };
+  var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null, novaCad: false };
 
   /* ---------- desfazer ---------- */
   var toastTimer = null;
@@ -350,8 +365,9 @@
   }
   function render() {
     // enquanto se escreve num campo, não se redesenha (perdia-se o texto); fica para quando o campo perder o foco
-    if (aEscrever()) { UI.renderPendente = true; renderSync(); return; }
+    if (aEscrever()) { UI.renderPendente = true; renderSync(); if (!$("#foco").contains(document.activeElement)) renderFoco(); return; }
     UI.renderPendente = false;
+    renderFoco();
     renderCabecalho();
     var v = vistaAtual();
     if (v === "hoje") renderHoje();
@@ -375,7 +391,7 @@
 
   function renderCabecalho() {
     var d = diaSemana(), ref = refDia();
-    var cads = cadeirasDoDia(d);
+    var cads = foco() ? [foco()] : cadeirasDoDia(d);
     $("#weekday").textContent = DIAS[d] + ", " + pad(ref.getDate()) + "/" + pad(ref.getMonth() + 1);
     $("#headline").textContent = cads.length ? cads.map(function (id) { return cad(id).sigla; }).join(" + ")
       : plano().fixas[String(d)] ? "Tarefa fixa" : "Dia livre";
@@ -412,7 +428,7 @@
 
   /* HOJE */
   function renderHoje() {
-    var d = diaSemana(), data = hoje(), cads = cadeirasDoDia(d), livre = cads.length === 0;
+    var d = diaSemana(), data = hoje(), cads = foco() ? [foco()] : cadeirasDoDia(d), livre = cads.length === 0;
     var box = $("#v-hoje"); box.replaceChildren();
 
     if (Store.erroAoGravar()) box.append(h("div", { class: "notice" }, "Este browser não deixou guardar os dados. Se estás numa janela privada, abre a app numa janela normal."));
@@ -459,7 +475,7 @@
 
     // 1. revisão
     var due = misto ? devidas().filter(function (r) { return cads.indexOf(r.cadeira) < 0; }) : devidas();
-    var feitasHoje = Store.lista("revisoes").filter(function (r) { return r.ultima === data && !(misto && cads.indexOf(r.cadeira) >= 0); });
+    var feitasHoje = Store.lista("revisoes").filter(function (r) { return r.ultima === data && daFoco(r.cadeira) && !(misto && cads.indexOf(r.cadeira) >= 0); });
     var quota = livre ? Math.max(plano().revisoes, Math.min(due.length + feitasHoje.length, 5)) : misto ? Math.max(0, plano().revisoes - mix.nRev) : plano().revisoes;
     var ordenadas = due.slice().sort(function (a, b) {
       return (cads.indexOf(b.cadeira) >= 0 ? 1 : 0) - (cads.indexOf(a.cadeira) >= 0 ? 1 : 0);
@@ -472,7 +488,7 @@
       feitasHoje.forEach(function (r) { sec1.append(cartaoRevisao(r, true)); });
       mostrar.forEach(function (r) { sec1.append(cartaoRevisao(r, false)); });
       if (!mostrar.length && !feitasHoje.length) {
-        var todas = Store.lista("revisoes").sort(function (a, b) { return a.proxima < b.proxima ? -1 : 1; });
+        var todas = Store.lista("revisoes").filter(function (r) { return daFoco(r.cadeira); }).sort(function (a, b) { return a.proxima < b.proxima ? -1 : 1; });
         var prox = todas[0];
         sec1.append(h("div", { class: "empty" },
           todas.length ? "Sem revisões para hoje. A próxima é " + quando(prox.proxima) + "." :
@@ -489,7 +505,7 @@
     // conceitos para explicar de memória (Aprender → FASTER)
     if (window.FASTER) {
       var conc = Store.lista("tutor").map(function (it) { return { it: it, d: FASTER.devidos(it, data) }; })
-        .filter(function (x) { return x.d.length && cad(x.it.cadeira) && cad(x.it.cadeira).ativa !== false; })
+        .filter(function (x) { return x.d.length && cad(x.it.cadeira) && cad(x.it.cadeira).ativa !== false && daFoco(x.it.cadeira); })
         .sort(function (a, b) { return (cads.indexOf(b.it.cadeira) >= 0 ? 1 : 0) - (cads.indexOf(a.it.cadeira) >= 0 ? 1 : 0); });
       if (conc.length) {
         var nC = conc.reduce(function (m, x) { return m + x.d.length; }, 0);
@@ -590,7 +606,7 @@
   /* FILA */
   function renderFila() {
     var box = $("#fila-list"); box.replaceChildren();
-    var ac = ativas();
+    var ac = visiveis();
     if (!ac.length) { box.append(h("div", { class: "empty" }, "Ainda não há cadeiras. ", h("a", { href: "#plano" }, "Adicionar cadeiras"))); return; }
     ac.forEach(function (c) {
       var p = pendentes(c.id);
@@ -647,7 +663,7 @@
   /* REVISÕES */
   function renderRevisoes() {
     var box = $("#rev-list"); box.replaceChildren();
-    var todas = Store.lista("revisoes").sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
+    var todas = Store.lista("revisoes").filter(function (r) { return daFoco(r.cadeira); }).sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
     $("#rev-total").textContent = plural(todas.length, "exercício", "exercícios");
     if (!todas.length) { box.append(h("div", { class: "empty" }, "Sem exercícios de revisão.")); return; }
     todas.forEach(function (r) {
@@ -752,11 +768,55 @@
     ["#ft-cad", "#fr-cad"].forEach(function (sid) {
       var s = $(sid); if (!s || document.activeElement === s) return;
       var cur = s.value;
-      var opts = sid === "#fr-cad" ? Store.lista("cadeiras").sort(porOrdem) : ativas();
+      var opts = foco() ? visiveis() : sid === "#fr-cad" ? Store.lista("cadeiras").sort(porOrdem) : ativas();
       s.replaceChildren.apply(s, opts.map(function (c) { return h("option", { value: c.id }, c.sigla + (c.ativa === false ? " (arquivada)" : "")); }));
       if (opts.some(function (c) { return c.id === cur; })) s.value = cur;
-      else { var dc = cadeirasDoDia(diaSemana())[0]; if (dc) s.value = dc; }
+      else { var dc = foco() || cadeirasDoDia(diaSemana())[0]; if (dc) s.value = dc; }
     });
+  }
+
+  function criarCadeira(sigla, nome) {
+    var base = sigla.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cadeira";
+    var id = base; while (Store.get().cadeiras[id]) id = base + "-" + Math.random().toString(36).slice(2, 5);
+    var usadas = Store.lista("cadeiras").map(function (x) { return x.cor; });
+    Store.por("cadeiras", { id: id, sigla: sigla, nome: nome || sigla, cor: CORES.filter(function (k) { return usadas.indexOf(k) < 0; })[0] || "c1", ativa: true, ordem: Store.lista("cadeiras").length + 1 });
+    return id;
+  }
+
+  /* Seletor da cadeira em foco, no topo do menu lateral */
+  function renderFoco() {
+    var box = $("#foco"); if (!box || box.contains(document.activeElement) && UI.novaCad) return;
+    box.replaceChildren();
+    var f = foco(), c = f && cad(f);
+    box.style.setProperty("--foco-cor", c ? corDe(c) : "var(--line)");
+    var sel = h("select", { id: "foco-sel", "aria-label": "Cadeira em foco", on: { change: function (e) {
+      var v = e.target.value;
+      if (v === "+") { UI.novaCad = true; e.target.value = f; renderFoco(); var i = $("#foco-sigla"); if (i) i.focus(); return; }
+      mudarFoco(v);
+    } } },
+      h("option", { value: "", selected: !f }, "Todas as cadeiras"),
+      ativas().map(function (x) { return h("option", { value: x.id, selected: x.id === f, title: x.nome }, x.sigla); }),
+      h("option", { value: "+" }, "＋ Adicionar cadeira…"));
+    box.append(h("label", { class: "label", for: "foco-sel" }, "Cadeira"), sel);
+    if (UI.novaCad) {
+      var msg = h("p", { class: "hint small", id: "foco-msg" });
+      var form = h("form", { class: "foco-nova", on: { submit: function (e) {
+        e.preventDefault();
+        var sg = $("#foco-sigla").value.trim(), nm = $("#foco-nome").value.trim();
+        if (!sg) { msg.textContent = "Escreve a sigla (ex.: ALGAN)."; $("#foco-sigla").focus(); return; }
+        document.activeElement.blur(); UI.novaCad = false;
+        var id = criarCadeira(sg, nm);
+        mudarFoco(id);
+        mostrarToast(sg + " adicionada e em foco. Em Plano da semana escolhes os dias em que a estudas.");
+      } } },
+        h("input", { type: "text", id: "foco-sigla", placeholder: "Sigla (ex.: ALGAN)", autocomplete: "off", maxlength: "12", "aria-label": "Sigla da cadeira" }),
+        h("input", { type: "text", id: "foco-nome", placeholder: "Nome (opcional)", autocomplete: "off", "aria-label": "Nome da cadeira" }),
+        h("div", { class: "row" }, h("button", { type: "submit", class: "primary small" }, "Adicionar"),
+          botao("Cancelar", "ghost small", function () { UI.novaCad = false; renderFoco(); })), msg);
+      box.append(form);
+    } else if (c) {
+      box.append(h("p", { class: "hint small foco-info" }, c.nome + ". O site mostra só esta cadeira. ", h("a", { href: "#", on: { click: function (e) { e.preventDefault(); mudarFoco(""); } } }, "Ver todas")));
+    }
   }
 
   /* ---------- formulários fixos ---------- */
@@ -789,11 +849,8 @@
       e.preventDefault();
       var sigla = $("#fc-sigla").value.trim(), nome = $("#fc-nome").value.trim(), msg = $("#fc-msg");
       if (!sigla) { msg.textContent = "Escreve a sigla."; return; }
-      var base = sigla.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cadeira";
-      var id = base; while (Store.get().cadeiras[id]) id = base + "-" + Math.random().toString(36).slice(2, 5);
-      var usadas = Store.lista("cadeiras").map(function (x) { return x.cor; });
       document.activeElement.blur();
-      Store.por("cadeiras", { id: id, sigla: sigla, nome: nome || sigla, cor: CORES.filter(function (k) { return usadas.indexOf(k) < 0; })[0] || "c1", ativa: true, ordem: Store.lista("cadeiras").length + 1 });
+      criarCadeira(sigla, nome);
       $("#fc-sigla").value = ""; $("#fc-nome").value = "";
       msg.textContent = sigla + " adicionada. Escolhe acima em que dias a estudas.";
     });
@@ -857,7 +914,7 @@
     $("#top-hoje").hidden = v !== "hoje";
     $("#pagehead").hidden = v === "hoje";
     $("#ph-t").textContent = PAGINAS[v][0]; $("#ph-d").textContent = PAGINAS[v][1];
-    $("#mb-title").textContent = PAGINAS[v][0];
+    $("#mb-title").textContent = PAGINAS[v][0] + (foco() ? " · " + cad(foco()).sigla : "");
     document.title = (v === "hoje" ? "" : PAGINAS[v][0] + " · ") + "Painel de Estudo";
     fecharMenu();
     UI.editar = null; UI.maisUm = v === "hoje" ? UI.maisUm : 0; if (v !== "fila") UI.gemini = null; esconderToast();
@@ -884,7 +941,7 @@
   function renderBadges() {
     var hojeD = hoje();
     var nRev = devidas().length;
-    var nConc = window.FASTER ? Store.lista("tutor").reduce(function (m, it) { return m + FASTER.devidos(it, hojeD).length; }, 0) : 0;
+    var nConc = window.FASTER ? Store.lista("tutor").filter(function (it) { return daFoco(it.cadeira); }).reduce(function (m, it) { return m + FASTER.devidos(it, hojeD).length; }, 0) : 0;
     $("#b-revisoes").textContent = nRev ? String(nRev) : ""; $("#b-revisoes").title = nRev ? nRev + " para hoje" : "";
     $("#b-aprender").textContent = nConc ? String(nConc) : ""; $("#b-aprender").title = nConc ? nConc + " conceitos para explicar de memória" : "";
   }
@@ -892,7 +949,7 @@
   /* ---------- API para o separador Assistente (js/assistente.js) ---------- */
   var API = {
     h: h, $: $, Store: Store, hoje: hoje, uid: uid, render: render, acao: acao, toast: mostrarToast, botao: botao, botaoApagar: botaoApagar,
-    ativas: ativas, cad: cad, chip: chip, corDe: corDe, plural: plural, maxOrdem: maxOrdem, cadeirasDoDia: cadeirasDoDia,
+    ativas: visiveis, todasAtivas: ativas, foco: foco, daFoco: daFoco, cad: cad, chip: chip, corDe: corDe, plural: plural, maxOrdem: maxOrdem, cadeirasDoDia: cadeirasDoDia,
     diaSemana: diaSemana, DIAS: DIAS, pendentes: pendentes, devidas: devidas, somarDias: somarDias, diff: diff, curta: curta, copiar: copiar,
     pedirExercicios: function (cid, tema) {
       UI.gemini = { cid: cid, tema: tema || "" };

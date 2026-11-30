@@ -18,6 +18,10 @@ Plano atual: FEELE à segunda e quinta, MATE1 à terça e quarta, sexta e doming
 - Sincronização opcional entre aparelhos através de um **gist secreto** da conta GitHub (token com a permissão *Gists: Read and write*). Sem servidor e sem custos.
 - Cópia de segurança em ficheiro JSON (descarregar e importar).
 
+
+## Cadeira em foco
+
+No topo do menu lateral escolhes a **cadeira** (ou "Todas as cadeiras"). Com uma escolhida, o site todo fica centrado nela: o Hoje mostra a sessão dessa cadeira (mesmo que o plano da semana diga outra), a fila, as revisões, os contadores do menu, Aprender, Feynman, Criar material, Temas e a Conversa só mostram essa cadeira. Em "＋ Adicionar cadeira…" crias uma nova (sigla e nome), que fica logo em foco; os dias em que a estudas escolhem-se no Plano da semana. A escolha fica guardada só no aparelho.
 ## Menu
 
 Menu lateral (no iPad ao alto e no telemóvel abre no botão **Menu**): **Estudar** — Hoje, Aprender um tema, Revisões, Fila de exercícios; **Ajuda da IA** — Conversa, Criar material; **Organizar** — Temas das cadeiras, Plano da semana, Definições. Os números ao lado de Revisões e Aprender são o que há para rever hoje.

@@ -332,3 +332,11 @@ button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .8
 .fey-rec-dot { width: 11px; height: 11px; border-radius: 50%; background: #d64545; animation: fey-pisca 1s infinite; flex: none; }
 .fey-rec-dot.off { background: var(--accent); }
 @keyframes fey-pisca { 50% { opacity: .25; } }
+
+/* cadeira em foco (topo do menu) */
+.foco { margin: 10px 10px 4px; padding: 10px 10px 8px; border: 1px solid var(--line); border-left: 4px solid var(--foco-cor, var(--line)); border-radius: 10px; background: var(--paper); display: flex; flex-direction: column; gap: 6px; }
+.foco select { width: 100%; font-weight: 600; }
+.foco .foco-info { margin: 0; }
+.foco-nova { display: flex; flex-direction: column; gap: 6px; }
+.foco-nova input { width: 100%; }
+.foco-nova p:empty { display: none; }

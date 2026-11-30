@@ -29,7 +29,19 @@
   /* ---------- utilitários ---------- */
   function h() { return P.h.apply(null, arguments); }
   function btn(txt, cls, fn, extra) { return P.botao(txt, cls, fn, extra); }
-  function cads() { return P.ativas(); }
+  function cads() { return P.ativas(); } // só a cadeira em foco, se houver
+  function foco() { return P.foco ? P.foco() : ""; }
+  function daFoco(cid) { var f = foco(); return !f || cid === f; }
+  /* Ao mudar a cadeira em foco, o que estava aberto de outra cadeira fecha. */
+  function sincronizarFoco() {
+    var f = foco(); if (!f) return;
+    var aberto = S.tut.id && P.Store.item("tutor", S.tut.id);
+    if (aberto && aberto.cadeira !== f) { S.tut.id = null; S.tut.quiz = null; }
+    [S.mat, S.tut, S.fey].forEach(function (x) {
+      if (!x.cad) x.cad = f;
+      if (x.cad !== f) { x.cad = f; x.tema = ""; x.erro = ""; x.resultado = null; if (x === S.tut) x.id = null; if (x === S.fey) { x.conceito = ""; x.texto = ""; x.imagem = null; } }
+    });
+  }
   function temasDe(cid) {
     return P.Store.lista("temas").filter(function (t) { return t.cadeira === cid; })
       .sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); });
@@ -67,6 +79,7 @@
   function contexto() {
     var St = P.Store, hoje = P.hoje(), d = P.diaSemana(), L = [];
     var plano = St.plano();
+    if (foco()) L.push("O aluno escolheu estudar agora só " + P.cad(foco()).sigla + " (" + P.cad(foco()).nome + "): centra as respostas nesta cadeira.");
     L.push("Hoje: " + P.DIAS[d] + ", " + hoje + ". Cadeira(s) de hoje: " + (P.cadeirasDoDia(d).map(function (id) { return P.cad(id).sigla; }).join(", ") || "dia livre") +
       (plano.fixas[String(d)] ? ". Tarefa fixa: " + plano.fixas[String(d)] : "") + ".");
     L.push("Plano semanal: " + [1, 2, 3, 4, 5, 6, 0].map(function (i) {
@@ -529,7 +542,7 @@
     var t = S.tut;
     box.append(h("p", { class: "hint lead" }, "Estudar um tema com o método FASTER: a IA divide o tema em conceitos, faz um diagnóstico para ver de onde partes, e cada sessão segue sempre a mesma ordem: ",
       h("b", null, "rever de memória → conceito novo → exercícios → erros"), ". Os conceitos voltam para revisão ao fim de 1, 3, 7, 14, 30… dias."));
-    var hoje = P.hoje(), todos = P.Store.lista("tutor").sort(function (a, b) { return b.u - a.u; });
+    var hoje = P.hoje(), todos = P.Store.lista("tutor").filter(function (x) { return daFoco(x.cadeira); }).sort(function (a, b) { return b.u - a.u; });
     var devidos = todos.map(function (x) { return { it: x, d: F.devidos(x, hoje) }; }).filter(function (x) { return x.d.length; });
     if (devidos.length) {
       var sec = h("section", null, h("h2", null, "Para explicar de memória hoje"));
@@ -1168,7 +1181,7 @@
     ap(box, h("p", { class: "hint lead" }, "Tu explicas, a IA procura as falhas. Explica o conceito a um colega que faltou à aula, sem jargão. A IA aponta ",
       h("b", null, "uma falha de cada vez"), ", sem te dar a resposta, até a explicação ficar clara. No fim: uma analogia, um mini-exercício e a comparação com uma explicação-modelo."));
     // em curso noutros temas
-    var emCurso = P.Store.lista("tutor").filter(function (x) { return x.feyAtual; });
+    var emCurso = P.Store.lista("tutor").filter(function (x) { return x.feyAtual && daFoco(x.cadeira); });
     if (emCurso.length) ap(box, h("section", null, h("h2", null, "Explicações a meio"), h("div", { class: "list" }, emCurso.map(function (x) {
       return h("div", { class: "item" }, P.chip(x.cadeira), h("div", { class: "body" }, h("div", { class: "t" }, x.feyAtual.conceito), h("div", { class: "hint small" }, x.tema + " · versão " + (x.feyAtual.rondas.length + 1))),
         h("div", { class: "acts" }, btn("Continuar", "", function () { f.cad = x.cadeira; f.tema = x.tema; redesenhar(); })));
@@ -1202,7 +1215,7 @@
     ap(box, card);
     // histórico
     var hist = [];
-    P.Store.lista("tutor").forEach(function (x) { (x.feynman || []).forEach(function (r) { hist.push({ it: x, r: r }); }); });
+    P.Store.lista("tutor").filter(function (x) { return daFoco(x.cadeira); }).forEach(function (x) { (x.feynman || []).forEach(function (r) { hist.push({ it: x, r: r }); }); });
     hist.sort(function (a, b) { return a.r.d < b.r.d ? 1 : -1; });
     if (hist.length) ap(box, h("section", null, h("h2", null, "Explicações anteriores"), h("div", { class: "list" }, hist.slice(0, 15).map(function (x) {
       var r = x.r;
@@ -1453,8 +1466,13 @@
   /* =====================================================================
    * Separador
    * ===================================================================== */
+  var desenhando = false;
   function desenhar() {
-    var box = document.getElementById("v-ia"); if (!box) return;
+    var box = document.getElementById("v-ia"); if (!box || desenhando) return; // o seletor de cadeira pode pedir redesenho a meio
+    desenhando = true;
+    try { desenharJa(box); } finally { desenhando = false; }
+  }
+  function desenharJa(box) {
     box.replaceChildren();
     if (S.sub !== "programa" && !IA.pronto()) box.append(semIA());
     var corpo = h("div", { class: "stack" });
@@ -1467,7 +1485,7 @@
   }
 
   window.Assistente = {
-    render: function (api, sub) { P = api; if (sub) S.sub = sub; desenhar(); },
+    render: function (api, sub) { P = api; if (sub) S.sub = sub; sincronizarFoco(); desenhar(); },
     abrirTutor: function (cid, tema, api) { if (!P) P = api; abrirTutor(cid, tema); },
     abrirFeynman: function (cid, tema, conceito, api) { if (!P) P = api; abrirFeynman(cid, tema, conceito); }
   };
