@@ -323,3 +323,7 @@ button.small, .toggle.small { min-height: 32px; padding: 4px 10px; font-size: .8
 .learn-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .learn-tabs { flex-wrap: wrap; row-gap: 0; }
 .learn-tab { white-space: nowrap; flex: none; }
+
+/* ---------- exercícios misturados ---------- */
+.tema-oculto { font-size: .85rem; color: var(--muted); }
+.tema-oculto summary { cursor: pointer; width: fit-content; }

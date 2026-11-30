@@ -115,6 +115,36 @@
       .sort(function (a, b) { return a.proxima < b.proxima ? -1 : a.proxima > b.proxima ? 1 : 0; });
   }
 
+  /* ---------- intercalar (Rohrer, 2020): misturar temas na sessão ----------
+   * Nas cadeiras com "Misturar temas" ligado, os exercícios novos e as revisões de temas anteriores
+   * aparecem numa só lista, intercalados (nunca dois seguidos do mesmo tema, se possível) e sem o nome
+   * do tema à vista, para treinar a escolha do método. Por omissão está ligado nas cadeiras de matemática. */
+  function intercala(c) { return !!c && (c.intercalar === true || (c.intercalar == null && /^MAT/i.test(c.sigla || ""))); }
+  function partesTexto(x) {
+    var t = String(x.texto || ""), i = t.indexOf(":");
+    return i > 0 && i <= 80 ? { tema: t.slice(0, i).trim(), resto: t.slice(i + 1).trim() } : { tema: "", resto: t };
+  }
+  function temaDe(x) { return (partesTexto(x).tema || x.texto || "").toLowerCase(); }
+  function misturar(itens) {
+    var resto = itens.slice(), out = [];
+    while (resto.length) {
+      var prev = out[out.length - 1], idx = -1;
+      if (prev) {
+        idx = resto.findIndex(function (x) { return temaDe(x.o) !== temaDe(prev.o) && x.tipo !== prev.tipo; });
+        if (idx < 0) idx = resto.findIndex(function (x) { return temaDe(x.o) !== temaDe(prev.o); });
+      }
+      out.push(resto.splice(idx < 0 ? 0 : idx, 1)[0]);
+    }
+    return out;
+  }
+  function textoMisto(x) {
+    var p = partesTexto(x);
+    // só esconde o tema quando o resto identifica o exercício (ex. número, página); senão o cartão ficava sem sentido
+    if (!p.tema || !/\d/.test(p.resto)) return h("div", { class: "t" }, x.texto);
+    return [h("div", { class: "t" }, p.resto || x.texto),
+      h("details", { class: "tema-oculto" }, h("summary", null, "Ver o tema"), h("span", { class: "small" }, p.tema))];
+  }
+
   /* ---------- estado da interface ---------- */
   var UI = { maisUm: 0, editar: null, confirmar: {}, renderPendente: false, gemini: null };
 
@@ -404,10 +434,33 @@
         }))));
     }
 
+    var misto = !livre && cads.every(function (id) { return intercala(cad(id)); });
+    var N = novosDoDia(d);
+    var mix = null;
+    if (misto) {
+      // revisões destas cadeiras: as devidas, de temas diferentes do que está a ser estudado; pelo menos metade de N
+      var filasM = cads.map(pendentes), atual = {};
+      filasM.forEach(function (f) { if (f[0]) atual[temaDe(f[0])] = true; });
+      var feitasM = Store.lista("revisoes").filter(function (r) { return r.ultima === data && cads.indexOf(r.cadeira) >= 0; });
+      var alvo = Math.max(plano().revisoes, Math.ceil(N / 2));
+      var dueM = devidas().filter(function (r) { return cads.indexOf(r.cadeira) >= 0; })
+        .sort(function (a, b) { return (atual[temaDe(a)] ? 1 : 0) - (atual[temaDe(b)] ? 1 : 0); });
+      var escolhidas = [], vistos = {};
+      dueM.forEach(function (r) { if (escolhidas.length < alvo - feitasM.length && !vistos[temaDe(r)]) { vistos[temaDe(r)] = true; escolhidas.push(r); } });
+      dueM.forEach(function (r) { if (escolhidas.length < alvo - feitasM.length && escolhidas.indexOf(r) < 0) escolhidas.push(r); });
+      if (!dueM.length && !feitasM.length) {
+        // nada devido: antecipa a próxima revisão de outro tema, para haver sempre mistura
+        var futura = Store.lista("revisoes").filter(function (r) { return cads.indexOf(r.cadeira) >= 0 && r.proxima > data && !atual[temaDe(r)]; })
+          .sort(function (a, b) { return a.proxima < b.proxima ? -1 : 1; })[0];
+        if (futura) escolhidas.push(futura);
+      }
+      mix = { feitas: feitasM, escolhidas: escolhidas, nRev: feitasM.length + escolhidas.length };
+    }
+
     // 1. revisão
-    var due = devidas();
-    var feitasHoje = Store.lista("revisoes").filter(function (r) { return r.ultima === data; });
-    var quota = livre ? Math.max(plano().revisoes, Math.min(due.length + feitasHoje.length, 5)) : plano().revisoes;
+    var due = misto ? devidas().filter(function (r) { return cads.indexOf(r.cadeira) < 0; }) : devidas();
+    var feitasHoje = Store.lista("revisoes").filter(function (r) { return r.ultima === data && !(misto && cads.indexOf(r.cadeira) >= 0); });
+    var quota = livre ? Math.max(plano().revisoes, Math.min(due.length + feitasHoje.length, 5)) : misto ? Math.max(0, plano().revisoes - mix.nRev) : plano().revisoes;
     var ordenadas = due.slice().sort(function (a, b) {
       return (cads.indexOf(b.cadeira) >= 0 ? 1 : 0) - (cads.indexOf(a.cadeira) >= 0 ? 1 : 0);
     });
@@ -415,7 +468,7 @@
     var sec1 = h("section", null, h("div", { class: "sec-head" },
       h("h2", null, livre ? "Revisões em atraso" : "1. Revisão"),
       due.length ? h("span", { class: "hint" }, plural(due.length, "em atraso", "em atraso")) : null));
-    if (quota > 0) {
+    if (quota > 0 || (misto && feitasHoje.length)) {
       feitasHoje.forEach(function (r) { sec1.append(cartaoRevisao(r, true)); });
       mostrar.forEach(function (r) { sec1.append(cartaoRevisao(r, false)); });
       if (!mostrar.length && !feitasHoje.length) {
@@ -462,7 +515,6 @@
       if (!algum) sec2.append(h("div", { class: "empty" }, "A fila está vazia. ", h("a", { href: "#fila" }, "Adicionar exercícios")));
       return;
     }
-    var N = novosDoDia(d);
     var feitos = Store.lista("tarefas").filter(function (t) { return t.feita && t.feitaEm === data && cads.indexOf(t.cadeira) >= 0; }).sort(porOrdem);
     var filas = cads.map(pendentes), prox2 = [];
     for (var i = 0; prox2.length < 100 && filas.some(function (f) { return f.length > i; }); i++) filas.forEach(function (f) { if (f[i]) prox2.push(f[i]); });
@@ -470,8 +522,21 @@
     sec2.append(h("div", { class: "sec-head" }, h("h2", null, "2. Exercícios novos"), h("span", { class: "hint mono" }, Math.min(feitos.length, N) + " de " + N)));
     sec2.append(h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(N), "aria-valuenow": String(Math.min(feitos.length, N)) },
       h("div", { style: "width:" + Math.min(100, feitos.length / N * 100) + "%" })));
-    feitos.forEach(function (t) { sec2.append(cartaoTarefa(t)); });
-    prox2.slice(0, falta).forEach(function (t) { sec2.append(cartaoTarefa(t)); });
+    if (misto) {
+      sec2.replaceChildren(h("div", { class: "sec-head" }, h("h2", null, "Exercícios misturados"),
+        h("span", { class: "hint mono" }, Math.min(feitos.length, N) + " de " + N + " novos · " + plural(mix.nRev, "revisão", "revisões"))),
+        h("p", { class: "hint" }, "Novos e revisões de temas anteriores, intercalados (Rohrer). Antes de resolver cada um, identifica qual é o tema e o método; o tema está escondido de propósito."),
+        h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(N), "aria-valuenow": String(Math.min(feitos.length, N)) },
+          h("div", { style: "width:" + Math.min(100, feitos.length / N * 100) + "%" })));
+      var itens = feitos.concat(prox2.slice(0, falta)).map(function (t) { return { tipo: "n", o: t }; })
+        .concat(mix.feitas.concat(mix.escolhidas).map(function (r) { return { tipo: "r", o: r }; }));
+      misturar(itens).forEach(function (x) {
+        sec2.append(x.tipo === "n" ? cartaoTarefa(x.o, true) : cartaoRevisao(x.o, x.o.ultima === data, true));
+      });
+    } else {
+      feitos.forEach(function (t) { sec2.append(cartaoTarefa(t)); });
+      prox2.slice(0, falta).forEach(function (t) { sec2.append(cartaoTarefa(t)); });
+    }
     if (feitos.length >= N && falta === 0) {
       sec2.append(h("div", { class: "card complete" }, h("div", { class: "t" }, "Sessão completa."),
         prox2.length ? h("div", { class: "row" }, botao("Fazer mais um", "", function () { UI.maisUm++; render(); })) : null));
@@ -482,7 +547,7 @@
     }
   }
 
-  function cartaoRevisao(r, feita) {
+  function cartaoRevisao(r, feita, misto) {
     if (aEditar("revisoes", r.id)) return h("div", { class: "card review" }, formEditar("revisoes", r, CAMPOS_R));
     var c = Store.get().cadeiras[r.cadeira];
     var atraso = diff(hoje(), r.proxima);
@@ -493,7 +558,7 @@
         h("span", { class: "chip pill-warn mono" }, (n + (feita ? 0 : 1)) + ".ª revisão"),
         !feita && atraso > 0 && r.proxima > "2000-01-01" ? h("span", { class: "hint small" }, plural(atraso, "dia de atraso", "dias de atraso")) : null,
         c && c.ativa === false ? h("span", { class: "hint small" }, "cadeira arquivada") : null),
-      h("div", { class: "t" }, r.texto),
+      misto ? textoMisto(r) : h("div", { class: "t" }, r.texto),
       onde(r.onde),
       feita
         ? h("div", { class: "row" }, h("span", { class: "hint" }, (ultimo && ultimo.ok ? "Conseguiste. " : "Não saiu. ") + "Volta " + quando(r.proxima) + "."))
@@ -506,11 +571,11 @@
              botao("Amanhã", "ghost", function () { adiarRevisao(r); }, { title: "Passa esta revisão para amanhã" }))]);
   }
 
-  function cartaoTarefa(t) {
+  function cartaoTarefa(t, misto) {
     if (aEditar("tarefas", t.id)) return h("div", { class: "card" }, formEditar("tarefas", t, CAMPOS_T));
     return h("div", { class: "card" + (t.feita ? " done" : "") },
-      h("div", { class: "row" }, chip(t.cadeira)),
-      h("div", { class: "t" }, t.texto),
+      h("div", { class: "row" }, chip(t.cadeira), misto ? h("span", { class: "chip mono" }, "novo") : null),
+      misto ? textoMisto(t) : h("div", { class: "t" }, t.texto),
       t.feita ? null : onde(t.onde),
       t.feita
         ? h("div", { class: "row" }, botao("Desfazer", "ghost", function () { desfazerFeito(t); }))
@@ -657,6 +722,9 @@
               { "aria-label": "Cor " + (CORES.indexOf(k) + 1), "aria-pressed": c.cor === k ? "true" : "false", style: "background:var(--" + k + ")" });
           }))),
         h("div", { class: "acts" },
+          botao(intercala(c) ? "Misturar temas: sim" : "Misturar temas: não", "ghost", function () {
+            acao(intercala(c) ? "Já não mistura temas." : "Passa a misturar temas nas sessões.", function () { Store.alterar("cadeiras", c.id, { intercalar: !intercala(c) }); });
+          }, { title: "Intercalar (Rohrer): mistura exercícios novos com revisões de temas anteriores na sessão do dia, sem mostrar o tema" }),
           editarBtn("cadeiras", c.id),
           botao(c.ativa === false ? "Reativar" : "Arquivar", "ghost", function () {
             acao(c.ativa === false ? "Cadeira reativada." : "Cadeira arquivada.", function () { Store.alterar("cadeiras", c.id, { ativa: c.ativa === false }); });
